@@ -60,5 +60,8 @@ public class FundoPrazoExcecaoConfiguration : IEntityTypeConfiguration<FundoPraz
         // Índice
         builder.HasIndex(fpe => fpe.PrazoId)
             .HasDatabaseName("ix_prazo_excecao_prazo");
+
+        // Query filter: match parent FundoPrazo's soft delete filter
+        builder.HasQueryFilter(fpe => fpe.Prazo.Fundo.DeletedAt == null);
     }
 }

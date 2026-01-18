@@ -79,5 +79,8 @@ public class FundoTaxaPerformanceConfiguration : IEntityTypeConfiguration<FundoT
 
         builder.HasIndex(p => p.IndexadorId)
             .HasDatabaseName("ix_taxa_performance_indexador");
+
+        // Query filter: match parent FundoTaxa's soft delete filter
+        builder.HasQueryFilter(p => p.FundoTaxa.Fundo.DeletedAt == null);
     }
 }
