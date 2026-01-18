@@ -22,7 +22,7 @@ core-ledger/
 │   ├── core-ledger-worker/    # .NET 10 Background Worker
 │   └── core-ledger-e2e/       # Playwright E2E tests
 ├── libs/
-│   ├── api-client/            # Generated TypeScript API client (Kiota)
+│   ├── api-client/            # Generated TypeScript API client (NSwag)
 │   └── core-ledger-dotnet/    # Shared .NET libraries
 │       ├── CoreLedger.Domain/
 │       ├── CoreLedger.Application/
@@ -32,11 +32,15 @@ core-ledger/
 ├── tools/
 │   └── etl/                   # Meltano ETL (standalone)
 ├── docs/                      # Centralized documentation
+│   ├── aidebug/               # AI debugging research and bug patterns
+│   ├── design-system/         # CSS/SCSS architecture documentation
 │   ├── specs/api/             # API specifications
 │   ├── specs/ui/              # UI specifications
+│   ├── specs/po/              # Product owner specifications
 │   ├── testing/               # E2E test documentation
 │   ├── etl/                   # ETL pipeline documentation
-│   └── compliance/            # Compliance documentation
+│   ├── compliance/            # Compliance documentation
+│   └── tools/                 # Development tools documentation
 ├── CoreLedger.sln             # Root solution for IDE support
 ├── nx.json                    # Nx workspace configuration
 └── package.json               # Root package.json
@@ -119,7 +123,7 @@ bash extract/preprocess_b3_instruments.sh && meltano run b3_instruments_pipeline
 ## Development Workflow
 
 1. **Start infrastructure**: `npm run docker:up` (PostgreSQL 5432, Redis 6379, RabbitMQ 5672/15672)
-2. **Run API**: `nx serve core-ledger-api` (https://localhost:7109)
+2. **Run API**: `nx serve core-ledger-api` (http://localhost:5071)
 3. **Run UI**: `nx serve core-ledger-ui` (http://localhost:4200, proxies to API)
 
 ## Architecture
@@ -215,7 +219,12 @@ npx nx show project core-ledger-ui --json   # Get project details (root, sourceR
 All documentation is centralized in `/docs/`:
 - `docs/specs/api/` - API specifications (.NET)
 - `docs/specs/ui/` - UI specifications (Angular)
+- `docs/specs/po/` - Product owner specifications
 - `docs/testing/` - E2E test coverage and Brazilian test data
 - `docs/etl/` - B3 instruments ETL pipeline
 - `docs/compliance/` - Angular compliance review guides
+- `docs/aidebug/` - AI debugging research and bug patterns
+- `docs/design-system/` - CSS/SCSS architecture guide
+- `docs/tools/` - Development tools (tmux configuration)
 - `docs/api-client-generation.md` - TypeScript client generation with NSwag
+- `docs/angular-api-client-usage.md` - API client usage patterns

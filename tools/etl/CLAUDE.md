@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a **Meltano ETL project** for processing financial instruments data. Meltano is an open-source DataOps platform that orchestrates ELT (Extract, Load, Transform) pipelines using the Singer ecosystem.
+This is a **Meltano ETL project** for processing Brazilian B3 stock exchange financial instruments data. The project extracts data from B3 CSV files, loads it into PostgreSQL, and transforms it using DBT to create enriched tables for the Core Ledger application.
 
-The project appears to process Brazilian B3 stock exchange data (BDRs, funds, equities) from CSV files for core ledger integration.
+**Status**: Fully configured and operational with a complete ELT pipeline.
 
 ---
 
@@ -14,380 +14,318 @@ The project appears to process Brazilian B3 stock exchange data (BDRs, funds, eq
 
 - **Meltano 4.0.8**: DataOps platform for ELT orchestration
 - **Python 3.13**: Runtime environment
-- **Singer**: Data integration framework (taps/extractors and targets/loaders)
-- **SQLite**: Meltano system database (`.meltano/meltano.db`)
+- **DBT 1.9.0**: Data transformation (dbt-postgres)
+- **PostgreSQL**: Target database (core_ledger_db)
+- **Singer**: Data integration framework (tap-csv, target-postgres)
 
 ---
 
 ## Project Structure
 
 ```
-/
-├── extract/          # Data extraction configurations
-├── load/             # Data loading configurations
-├── transform/        # DBT or SQL transformation models
-├── analyze/          # Analysis notebooks/scripts
-├── orchestrate/      # Pipeline orchestration definitions
-├── notebook/         # Jupyter notebooks for exploration
-├── output/           # Pipeline output files (gitignored)
-├── .meltano/         # Meltano internal state and database
-├── meltano.yml       # Main Meltano configuration file
-└── requirements.txt  # Python dependencies
-
-```
-
-**Important Notes:**
-- Most directories currently contain only `.gitkeep` files - the project is in initial setup phase
-- `output/` directory is gitignored except for `.gitignore` itself
-- `.meltano/` directory is gitignored and managed by Meltano
-
----
-
-## Development Commands
-
-### Project Setup
-
-```bash
-# Install Meltano (if not already installed)
-# Via pipx (recommended):
-pipx install meltano
-
-# Via pip:
-pip install meltano
-
-# Install project dependencies
-meltano install
-
-# Upgrade Meltano and project
-meltano upgrade
-```
-
-### Environment Management
-
-Meltano supports multiple environments (dev, staging, prod):
-
-```bash
-# List environments
-meltano environment list
-
-# Run commands in specific environment
-meltano --environment=dev <command>
-meltano --environment=staging <command>
-meltano --environment=prod <command>
-
-# Run without any environment
-meltano --no-environment <command>
-```
-
-**Default environment**: `dev` (configured in `meltano.yml`)
-
-### Plugin Management
-
-```bash
-# Add a new plugin (tap/extractor)
-meltano add extractor <plugin-name>
-
-# Add a loader/target
-meltano add loader <plugin-name>
-
-# Add a transformer
-meltano add transformer dbt-postgres
-
-# Remove a plugin
-meltano remove <plugin-type> <plugin-name>
-
-# List installed plugins
-# Note: Currently no plugins are installed in the project
-
-# Lock plugin versions
-meltano lock --all
-
-# Search for plugins on Meltano Hub
-meltano hub <search-term>
-```
-
-### Configuration
-
-```bash
-# View plugin configuration
-meltano config <plugin-name>
-
-# Set configuration value
-meltano config <plugin-name> set <key> <value>
-
-# Test configuration
-meltano config <plugin-name> test
-```
-
-### Running Pipelines
-
-```bash
-# Run an EL pipeline (Extract and Load only)
-meltano el <tap-name> <target-name>
-
-# Run an ELT pipeline (Extract, Load, and Transform)
-meltano elt <tap-name> <target-name> <transformer-name>
-
-# Run a series of plugins
-meltano run <plugin-1> <plugin-2> <plugin-3>
-
-# Invoke a single plugin
-meltano invoke <plugin-name> [args]
-```
-
-### State Management
-
-```bash
-# View pipeline state
-meltano state list
-
-# Get state for specific pipeline
-meltano state get <state-id>
-
-# Set state
-meltano state set <state-id> <state-json>
-
-# Clear state
-meltano state clear <state-id>
-```
-
-### Selection Patterns
-
-```bash
-# Manage which streams/entities to extract
-meltano select <tap-name> --list
-meltano select <tap-name> <stream-name> <field-pattern>
-meltano select <tap-name> --exclude <stream-name>
-```
-
-### Job Management
-
-```bash
-# List jobs
-meltano job list
-
-# View job logs
-meltano logs <job-id>
-
-# Manage schedules
-meltano schedule list
-meltano schedule add <name> --extractor <tap> --loader <target> --interval "@daily"
-meltano schedule remove <name>
-```
-
-### Database Schema
-
-```bash
-# Update Meltano system database schema
-meltano schema update
-```
-
-### Testing and Validation
-
-```bash
-# Run plugin tests
-meltano test <plugin-name>
+tools/etl/
+├── meltano.yml                              # Main Meltano configuration (plugins, jobs)
+├── .env                                     # Environment variables (DB password)
+├── requirements.txt                         # Python dependencies
+├── InstrumentsConsolidatedFile_20251226_1.csv  # Raw B3 data (~22MB, ~150k instruments)
+├── InstrumentsConsolidatedFile_clean.csv       # Preprocessed data (semicolons cleaned)
+├── validate_instruments.py                  # Validation script for loaded data
+├── validate_security_types.py               # Validation script for security type mapping
+├── extract/
+│   ├── .gitkeep
+│   └── preprocess_b3_instruments.sh         # Preprocessing script (required before pipeline)
+├── load/
+│   └── .gitkeep
+├── transform/                               # Full DBT project
+│   ├── dbt_project.yml                      # DBT configuration (name: b3_etl)
+│   ├── profiles.yml                         # Database connection profiles
+│   ├── macros/
+│   │   └── month_code_to_name.sql           # Month conversion macro
+│   └── models/
+│       ├── staging/
+│       │   ├── _sources.yml                 # Source definitions
+│       │   └── stg_b3_instruments.sql       # Staging view
+│       └── marts/
+│           ├── schema.yml                   # Model tests (6 automated tests)
+│           └── b3_instruments_enriched.sql  # Final enriched model (54 columns)
+├── analyze/
+│   └── .gitkeep
+├── notebook/
+│   └── .gitkeep
+├── orchestrate/
+│   └── .gitkeep
+├── output/
+│   └── .gitignore
+├── plugins/                                 # Installed plugin lock files
+│   ├── extractors/
+│   │   └── tap-csv--meltanolabs.lock
+│   ├── loaders/
+│   │   └── target-postgres--meltanolabs.lock
+│   ├── transformers/
+│   │   └── dbt-postgres--dbt-labs.lock
+│   └── utilities/
+└── .meltano/                                # Meltano internal state (gitignored)
 ```
 
 ---
 
-## Configuration Files
+## Installed Plugins
 
-### meltano.yml
+| Plugin | Type | Variant | Purpose |
+|--------|------|---------|---------|
+| `tap-csv` | Extractor | meltanolabs | Reads CSV files (semicolon-delimited) |
+| `target-postgres` | Loader | meltanolabs | Loads data to PostgreSQL |
+| `dbt-postgres` | Transformer | dbt-labs | SQL transformations in PostgreSQL |
 
-Main configuration file defining:
-- Project ID: `019b660c-23f3-7921-b6d9-b7924c6d6508`
-- Default environment: `dev`
-- Available environments: `dev`, `staging`, `prod`
-- Plugins (taps, targets, transformers)
-- Schedules
-- Jobs
+---
 
-**Current state**: Minimal configuration with only project ID and environments defined. No plugins, schedules, or jobs configured yet.
+## Configured Jobs
 
-### .meltano/meltano.db
+### b3_instruments_pipeline
 
-SQLite database storing:
-- Plugin settings
-- Job runs
-- State information
-- User configurations
-- OAuth tokens
+The main pipeline job that runs the complete ELT process:
 
-**Do not modify directly** - use `meltano` CLI commands.
+```yaml
+jobs:
+  - name: b3_instruments_pipeline
+    tasks:
+      - tap-csv target-postgres    # Extract and Load
+      - dbt-postgres:run           # Transform
+      - dbt-postgres:test          # Data quality tests
+```
+
+---
+
+## Quick Start Commands
+
+### Prerequisites
+
+```bash
+cd tools/etl
+meltano install                    # Install all plugins
+export TARGET_POSTGRES_PASSWORD=postgres  # Set DB password
+```
+
+### Run the Pipeline
+
+```bash
+# Step 1: Preprocess the raw CSV (required - cleans semicolons in quoted fields)
+bash extract/preprocess_b3_instruments.sh
+
+# Step 2: Run the full pipeline
+meltano run b3_instruments_pipeline
+
+# Or run individual steps:
+meltano run tap-csv target-postgres     # Extract and Load only
+meltano run dbt-postgres:run            # Transform only
+meltano run dbt-postgres:test           # Run data quality tests
+```
+
+### Validation
+
+```bash
+# Validate loaded instruments data
+python validate_instruments.py
+
+# Validate security type mappings
+python validate_security_types.py
+```
+
+---
+
+## Database Tables
+
+The pipeline creates the following tables in the `core_ledger_db` database:
+
+| Table | Schema | Description |
+|-------|--------|-------------|
+| `b3_instruments` | public | Raw loaded data (52 columns) |
+| `stg_b3_instruments` | public | Staging view with type casting |
+| `b3_instruments_enriched` | public | Final table with derived columns (54 columns) |
+
+### Enriched Table Columns
+
+The `b3_instruments_enriched` table includes:
+- All 52 original B3 columns
+- `instrument_name`: Derived readable instrument name
+- `securityTypeId`: Mapped security type ID for Core Ledger integration
+
+---
+
+## Data Quality Tests
+
+The DBT project includes 6 automated data quality tests (defined in `transform/models/marts/schema.yml`):
+
+1. **unique_TckrSymb**: Ticker symbols must be unique
+2. **not_null_TckrSymb**: Ticker symbols cannot be null
+3. **not_null_ISIN**: ISIN codes cannot be null
+4. **not_null_SgmtNm**: Segment name cannot be null
+5. **not_null_SctyCtgyNm**: Security category cannot be null
+6. **accepted_values_securityTypeId**: Security type ID must be valid
+
+---
+
+## Configuration
+
+### meltano.yml (Key Sections)
+
+```yaml
+default_environment: dev
+project_id: 019b660c-23f3-7921-b6d9-b7924c6d6508
+
+plugins:
+  extractors:
+    - name: tap-csv
+      config:
+        files:
+          - entity: b3_instruments
+            path: InstrumentsConsolidatedFile_clean.csv
+            keys: [TckrSymb]
+            delimiter: ";"
+
+  loaders:
+    - name: target-postgres
+      config:
+        host: localhost
+        port: 5432
+        database: core_ledger_db
+        user: postgres
+        default_target_schema: public
+        load_method: overwrite
+
+  transformers:
+    - name: dbt-postgres
+      config:
+        project_dir: $MELTANO_PROJECT_ROOT/transform
+        profiles_dir: $MELTANO_PROJECT_ROOT/transform
+        target: dev
+        profile: b3_etl
+```
+
+### Environment Variables
+
+The `.env` file should contain:
+```bash
+TARGET_POSTGRES_PASSWORD=postgres
+```
 
 ---
 
 ## Data Files
 
-Sample data file: `InstrumentsConsolidatedFile_20251226_1.csv`
+### Raw Data: InstrumentsConsolidatedFile_20251226_1.csv
 - Source: Brazilian B3 stock exchange
 - Format: Semicolon-delimited CSV
-- Contains: Financial instruments data (BDRs, funds, stocks)
-- Fields: Ticker symbols, ISIN codes, asset descriptions, trading dates, pricing info, corporate actions
-- Size: ~22 MB (approximately 150k+ instruments)
+- Contains: Financial instruments (BDRs, funds, equities, options, futures)
+- Size: ~22 MB (~150,000+ instruments)
+- Fields: Ticker symbols, ISIN codes, asset descriptions, trading dates, pricing info
+
+### Preprocessed Data: InstrumentsConsolidatedFile_clean.csv
+- Created by: `extract/preprocess_b3_instruments.sh`
+- Purpose: Cleans semicolons within quoted fields to prevent parsing errors
+- Required: Must run preprocessing before the pipeline
 
 ---
 
 ## Common Workflows
 
-### Setting Up a New Pipeline
+### Full Refresh
 
-1. Add extractor (tap): `meltano add extractor tap-csv` or similar
-2. Configure extractor: `meltano config <tap-name> set <key> <value>`
-3. Add loader (target): `meltano add loader target-postgres` or similar
-4. Configure loader: `meltano config <target-name> set <key> <value>`
-5. Test connection: `meltano config <plugin-name> test`
-6. Select data streams: `meltano select <tap-name> <stream-name> "*"`
-7. Run pipeline: `meltano el <tap-name> <target-name>`
+```bash
+# Clear state and run full pipeline
+meltano state clear tap-csv-to-target-postgres
+bash extract/preprocess_b3_instruments.sh
+meltano run b3_instruments_pipeline
+```
 
-### Adding Transformations
+### Update Security Type Mappings
 
-1. Add DBT: `meltano add transformer dbt-postgres`
-2. Initialize DBT project in `transform/`
-3. Create models in `transform/models/`
-4. Run with transformation: `meltano elt <tap> <target> dbt-postgres`
+1. Edit `transform/models/marts/b3_instruments_enriched.sql`
+2. Update the CASE statement for `securityTypeId`
+3. Run: `meltano run dbt-postgres:run dbt-postgres:test`
+4. Validate: `python validate_security_types.py`
+
+### Debug DBT Models
+
+```bash
+# Compile SQL without running
+meltano invoke dbt-postgres compile
+
+# View compiled SQL
+cat transform/target/compiled/b3_etl/models/marts/b3_instruments_enriched.sql
+```
+
+---
+
+## Environment Management
+
+```bash
+# List environments
+meltano environment list
+
+# Run in specific environment
+meltano --environment=dev run b3_instruments_pipeline
+meltano --environment=staging run b3_instruments_pipeline
+meltano --environment=prod run b3_instruments_pipeline
+```
 
 ---
 
 ## Logging and Debugging
 
-Meltano supports various log levels and formats:
-
 ```bash
-# Set log level
-meltano --log-level debug <command>
-meltano --log-level info <command>
-meltano --log-level warning <command>
+# Verbose logging
+meltano --log-level debug run b3_instruments_pipeline
 
-# Change log format
-meltano --log-format json <command>
-meltano --log-format plain <command>
-meltano --log-format colored <command>
+# View DBT logs
+cat transform/logs/dbt.log
+
+# JSON format for parsing
+meltano --log-format json run b3_instruments_pipeline
 ```
-
----
-
-## Environment Variables
-
-Create a `.env` file in the project root for sensitive configuration:
-
-```bash
-# Database connection strings
-TARGET_POSTGRES_HOST=localhost
-TARGET_POSTGRES_PORT=5432
-TARGET_POSTGRES_USER=user
-TARGET_POSTGRES_PASSWORD=password
-TARGET_POSTGRES_DATABASE=database
-
-# API credentials
-TAP_API_KEY=your_key_here
-TAP_API_SECRET=your_secret_here
-```
-
-**Security**: `.env` files are gitignored by default.
-
----
-
-## Architecture Notes
-
-### Meltano ELT Pattern
-
-Meltano follows the modern ELT (Extract, Load, Transform) pattern:
-
-1. **Extract**: Singer taps pull data from sources (APIs, databases, files)
-2. **Load**: Singer targets write raw data to a data warehouse
-3. **Transform**: DBT (data build tool) transforms data within the warehouse
-
-This differs from traditional ETL where transformation happens before loading.
-
-### Singer Protocol
-
-- **Taps** (extractors): Read data from sources, output Singer messages
-- **Targets** (loaders): Consume Singer messages, write to destinations
-- **Messages**: SCHEMA, RECORD, STATE (JSON lines format)
-- Communication: Taps stdout → Targets stdin (Unix pipe pattern)
-
-### Directory Purposes
-
-- `extract/`: Custom tap configurations, plugins, or Python scripts
-- `load/`: Custom target configurations or loading scripts
-- `transform/`: DBT models, macros, and SQL transformations
-- `orchestrate/`: Airflow DAGs or other orchestration code
-- `analyze/`: Analytics notebooks or ad-hoc analysis scripts
-- `notebook/`: Jupyter notebooks for data exploration
-- `output/`: Pipeline outputs, reports, or exported files
-
----
-
-## Best Practices
-
-### Configuration Management
-
-- Use environment variables for secrets (via `.env` files)
-- Use `meltano config <plugin> set` for non-sensitive configs
-- Environment-specific configs go in `meltano.yml` under `environments:`
-
-### Pipeline Development
-
-- Start with small data samples during development
-- Use `meltano invoke <tap> --discover` to see available streams
-- Test extraction before adding loaders: `meltano invoke <tap> | head -100`
-- Use `--select` and `--exclude` to limit data during testing
-
-### State Management
-
-- Meltano automatically manages incremental state
-- State is stored per pipeline (tap-target combination)
-- Clear state to do full refresh: `meltano state clear <state-id>`
-
-### Performance
-
-- Use `--full-refresh` flag sparingly (forces complete reload)
-- Configure batch sizes in target configs for optimal performance
-- Monitor job logs for performance issues
 
 ---
 
 ## Troubleshooting
 
-### Plugin Not Found
+### "No such file: InstrumentsConsolidatedFile_clean.csv"
 
-If you see "Plugin 'X' is not known to Meltano":
-- Check plugin name spelling
-- Ensure plugin is added: `meltano add <type> <name>`
-- Run `meltano install` if just added via `meltano.yml` edit
-
-### Configuration Issues
-
+Run the preprocessing script first:
 ```bash
-# Validate configuration
-meltano config <plugin-name> test
-
-# Check what Meltano sees
-meltano config <plugin-name>
+bash extract/preprocess_b3_instruments.sh
 ```
 
-### Database Lock Errors
+### Database Connection Failed
 
-If `.meltano/meltano.db` is locked:
-- Ensure no other Meltano processes are running
-- Delete lock file: `rm .meltano/.meltano.lock` (if safe)
+1. Ensure PostgreSQL is running: `docker compose up -d postgres` (from repo root)
+2. Check password: `export TARGET_POSTGRES_PASSWORD=postgres`
+3. Verify connection: `meltano config target-postgres test`
+
+### DBT Test Failures
+
+```bash
+# View test results
+meltano invoke dbt-postgres test --store-failures
+
+# Check failed records
+psql -h localhost -U postgres -d core_ledger_db -c "SELECT * FROM dbt_test__audit.<test_name>"
+```
+
+### Plugin Not Installed
+
+```bash
+meltano install
+# Or for specific plugin:
+meltano install extractor tap-csv
+```
 
 ---
 
 ## Documentation
 
-- Official Meltano docs: https://docs.meltano.com
-- Meltano Hub (plugin directory): https://hub.meltano.com
-- Singer specification: https://github.com/singer-io/getting-started
-- Open docs in browser: `meltano docs`
-
----
-
-## Notes
-
-- This project is in initial setup phase - no plugins are currently configured
-- The `meltano.yml` file contains minimal configuration
-- Most feature directories contain only `.gitkeep` placeholder files
-- Sample data file suggests this ETL pipeline will process Brazilian financial instruments
+- **B3 Data Mapping**: `docs/etl/b3_mapping.md` (column naming conventions)
+- **Security Type Mapping**: `docs/etl/b3_type_mapping.md`
+- **ETL README**: `docs/etl/README.md` (comprehensive pipeline documentation)
+- **Official Meltano docs**: https://docs.meltano.com
+- **Meltano Hub**: https://hub.meltano.com
+- **DBT docs**: https://docs.getdbt.com

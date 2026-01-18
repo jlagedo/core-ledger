@@ -23,14 +23,14 @@ This project implements an ELT (Extract, Load, Transform) pipeline that:
                                         │  PostgreSQL Tables:                              │
                                         │  • b3_instruments (raw, 52 cols)                 │
                                         │  • stg_b3_instruments (staging view)             │
-                                        │  • b3_instruments_enriched (final, 53 cols)      │
+                                        │  • b3_instruments_enriched (final, 54 cols)      │
                                         └──────────────────────────────────────────────────┘
 ```
 
 ## Prerequisites
 
 - Python 3.9+
-- PostgreSQL 18+ running on localhost:5432
+- PostgreSQL 15+ running on localhost:5432
 - Database `core_ledger_db` created
 - User `postgres` with password `postgres`
 
@@ -138,7 +138,7 @@ bash extract/preprocess_b3_instruments.sh
   - Covers: Futures, Options, Equities, ETFs, Funds, Derivatives, Fixed Income
   - Fallback: "Unknown Instrument Type: [TckrSymb]" for unmapped types
 
-**Output Table:** `public.b3_instruments_enriched` (53 columns = 52 original + `instrument_name`)
+**Output Table:** `public.b3_instruments_enriched` (54 columns = 52 original + `instrument_name` + `securityTypeId`)
 
 ## Running Individual Steps
 
@@ -206,9 +206,10 @@ python3 validate_instruments.py
 
 ### Final Table: `public.b3_instruments_enriched`
 
-**Columns:** 53 columns
+**Columns:** 54 columns
 - All 52 original columns from `b3_instruments`
 - `instrument_name` (TEXT) - Generated human-readable name
+- `securityTypeId` (INTEGER) - Mapped security type ID for Core Ledger integration
 
 **Tests:**
 - TckrSymb: unique, not null
@@ -380,13 +381,14 @@ To process a new B3 instruments file:
 
 ## Data Quality Tests
 
-The pipeline includes 5 automated data quality tests:
+The pipeline includes 6 automated data quality tests:
 
 1. **Source TckrSymb not null** - Raw table has no NULL tickers
 2. **Source TckrSymb unique** - Raw table has no duplicate tickers
 3. **Enriched TckrSymb not null** - Final table has no NULL tickers
 4. **Enriched TckrSymb unique** - Final table has no duplicate tickers
 5. **instrument_name not null** - All instruments have generated names
+6. **securityTypeId accepted_values** - Security type ID must be valid
 
 Run tests:
 ```bash

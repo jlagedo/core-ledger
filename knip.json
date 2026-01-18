@@ -1,0 +1,62 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "ignoreDependencies": [
+    "@ibm/plex",
+    "bootstrap",
+    "bootstrap-icons",
+    "@angular/cli",
+    "@angular/language-service",
+    "@nx/devkit",
+    "@nx/js",
+    "@nx/workspace",
+    "@vitest/coverage-v8",
+    "ts-node",
+    "tsx",
+    "typescript-eslint",
+    "source-map-explorer",
+    "@types/jsonwebtoken",
+    "jsonwebtoken"
+  ],
+  "ignore": [
+    "docs/**",
+    "specs/**",
+    "dist/**",
+    "coverage/**",
+    "test-results/**",
+    ".nx/**",
+    "tools/etl/**",
+    "seed.spec.ts",
+    "tmux-core.sh",
+    "**/*.production.ts",
+    "**/mock-data/**",
+    "**/mock-*.ts",
+    "apps/core-ledger-ui/tools/generate-dev-token.ts",
+    "**/environments/environment.*.ts"
+  ],
+  "ignoreWorkspaces": [
+    "libs/core-ledger-dotnet",
+    "apps/core-ledger-api",
+    "apps/core-ledger-worker"
+  ],
+  "entry": [
+    "apps/core-ledger-ui/src/main.ts",
+    "apps/core-ledger-ui/src/test-setup.ts"
+  ],
+  "project": [
+    "apps/core-ledger-ui/src/**/*.ts"
+  ],
+  "ignoreExportsUsedInFile": {
+    "interface": true,
+    "type": true
+  },
+  "ignoreBinaries": ["dotnet", "nswag"],
+  "rules": {
+    "unlisted": "error",
+    "unresolved": "error",
+    "exports": "warn",
+    "types": "warn",
+    "nsTypes": "warn",
+    "nsExports": "warn",
+    "duplicates": "error"
+  }
+}

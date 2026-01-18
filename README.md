@@ -22,6 +22,7 @@ core-ledger/
 │   ├── core-ledger-worker/    # .NET 10 Background Worker
 │   └── core-ledger-e2e/       # Playwright E2E tests
 ├── libs/
+│   ├── api-client/            # Generated TypeScript API client (NSwag)
 │   └── core-ledger-dotnet/    # Shared .NET libraries
 │       ├── CoreLedger.Domain/
 │       ├── CoreLedger.Application/
@@ -31,7 +32,10 @@ core-ledger/
 ├── tools/
 │   └── etl/                   # Meltano ETL pipeline
 ├── docs/                      # Documentation
-│   ├── specs/                 # Feature specifications
+│   ├── aidebug/               # AI debugging research
+│   ├── design-system/         # CSS/SCSS architecture
+│   ├── specs/api/             # API specifications
+│   ├── specs/ui/              # UI specifications
 │   ├── testing/               # Testing documentation
 │   ├── etl/                   # ETL documentation
 │   └── compliance/            # Compliance documentation
@@ -83,7 +87,7 @@ nx serve core-ledger-ui
 # Serve applications
 nx serve core-ledger-ui              # Angular dev server (http://localhost:4200)
 nx serve core-ledger-ui -c local-auth # With Auth0 authentication
-nx serve core-ledger-api             # .NET API (https://localhost:7109)
+nx serve core-ledger-api             # .NET API (http://localhost:5071)
 nx serve core-ledger-worker          # .NET Worker
 
 # Build
@@ -107,11 +111,17 @@ nx affected -t test                  # Test only affected projects
 npm start                    # Start Angular UI (mock auth)
 npm run start:auth           # Start Angular UI (Auth0)
 npm run start:api            # Start .NET API
+npm run start:worker         # Start .NET Worker
 npm run build                # Build all projects
 npm run test                 # Test all projects
+npm run lint                 # Lint all projects
 npm run e2e                  # Run E2E tests
+npm run db:migrate           # Run EF Core migrations
 npm run docker:up            # Start infrastructure
 npm run docker:down          # Stop infrastructure
+npm run graph                # Visualize Nx dependency graph
+npm run api:export-spec      # Export OpenAPI spec from running API
+npm run api:generate-client  # Generate TypeScript API client
 ```
 
 ### .NET Commands
@@ -128,7 +138,7 @@ nx run core-ledger-api:migrate       # Run EF Core migrations
 |-----------|------------|
 | Frontend | Angular 21, Bootstrap 5, NgRx Signals |
 | Backend | .NET 10, Entity Framework Core, MediatR |
-| Database | PostgreSQL 18 |
+| Database | PostgreSQL 17 |
 | Cache | Redis |
 | Queue | RabbitMQ |
 | ETL | Meltano, DBT, Python |
@@ -140,10 +150,12 @@ nx run core-ledger-api:migrate       # Run EF Core migrations
 ### Dependency Graph
 
 ```
-core-ledger-e2e → core-ledger-ui
+core-ledger-e2e → core-ledger-ui → api-client
                 → core-ledger-api → core-ledger-dotnet
 
 core-ledger-worker → core-ledger-dotnet
+
+api-client → core-ledger-api (for OpenAPI spec generation)
 ```
 
 ### .NET Clean Architecture
@@ -164,14 +176,35 @@ pricing    → Prices and indexes
 audit      → Logs and history
 ```
 
+## API Client Generation
+
+TypeScript API clients are auto-generated from the .NET API using NSwag:
+
+```bash
+# With API running (http://localhost:5071)
+npm run api:export-spec      # Export OpenAPI spec
+npm run api:generate-client  # Generate TypeScript client
+```
+
+Import generated clients in Angular:
+```typescript
+import { FundosClient, CalendárioClient } from '@core-ledger/api-client';
+```
+
+See [API Client Generation Guide](docs/api-client-generation.md) for details.
+
 ## Documentation
 
 Detailed documentation is available in the `/docs` directory:
 
-- **[Specifications](docs/specs/)** - Feature specifications for API and UI
+- **[API Specifications](docs/specs/api/)** - .NET API specifications
+- **[UI Specifications](docs/specs/ui/)** - Angular UI specifications
 - **[Testing](docs/testing/)** - E2E test coverage and Brazilian test data
 - **[ETL](docs/etl/)** - B3 instruments pipeline documentation
 - **[Compliance](docs/compliance/)** - Angular compliance review guides
+- **[AI Debug](docs/aidebug/)** - AI debugging research and bug patterns
+- **[Design System](docs/design-system/)** - CSS/SCSS architecture guide
+- **[API Client Generation](docs/api-client-generation.md)** - NSwag TypeScript client generation
 
 ### Claude Code Instructions
 

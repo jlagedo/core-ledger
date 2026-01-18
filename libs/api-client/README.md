@@ -42,7 +42,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideHttpClient(withInterceptorsFromDi()),
-    { provide: API_BASE_URL, useValue: 'https://localhost:7109' },
+    { provide: API_BASE_URL, useValue: '' }, // Uses proxy in development
   ],
 };
 ```
@@ -98,17 +98,26 @@ export class FundListComponent {
 
 ## Available Clients
 
-The following clients are auto-generated:
+The library generates ~24 API clients (one per API controller). Key clients include:
 
-- `FundosClient` - Fund management
+- `FundosClient` / `FundsClient` - Fund management
 - `CalendárioClient` - Calendar/business days
-- `IndexadoresClient` - Financial indices
-- `HistoricosIndexadoresClient` - Index history
+- `IndexadoresClient` / `HistoricosIndexadoresClient` - Financial indices
+- `ClassesClient` - Fund classes management
+- `InstituicoesClient` - Institution management
+- `PrazosClient` - Deadline/term management
+- `TaxasClient` - Fee/tax management
+- `VinculosClient` - Relationship management
 - `UsersClient` - User management
-- `AccountsClient` - Chart of accounts
-- `SecuritiesClient` - Financial instruments
-- `TransactionsClient` - Transaction management
+- `AccountsClient` / `Account_TypesClient` - Chart of accounts
+- `SecuritiesClient` / `Security_TypesClient` - Financial instruments
+- `TransactionsClient` / `Transaction_TypesClient` / `Transaction_StatusesClient` - Transactions
 - `ANBIMA_ClassificationsClient` - Fund classifications
+- `Core_JobsClient` / `Jobs_IngestionClient` - Job management
+- `Worker_NotificationsClient` - Worker notifications
+- `Audit_LogsClient` - Audit logs
+
+See `generated/api-clients.ts` for the complete list of clients and interfaces.
 
 ## Structure
 

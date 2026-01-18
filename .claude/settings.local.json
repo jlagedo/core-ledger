@@ -105,7 +105,8 @@
       "Bash(tmux capture-pane:*)",
       "Bash(tmux kill-session:*)",
       "Bash(docker logs:*)",
-      "Bash(timeout 2 docker compose:*)"
+      "Bash(timeout 2 docker compose:*)",
+      "Bash(test:*)"
     ]
   },
   "enableAllProjectMcpServers": true,
