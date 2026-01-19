@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal, isDevMode } from '@angular/core';
+import { KeyValuePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DirtyComponent } from './guards/unsaved-changes.guard';
 import { WizardStore } from './wizard-store';
@@ -27,6 +28,7 @@ import { ToastService } from '../../../../services/toast-service';
 @Component({
   selector: 'app-wizard-container',
   imports: [
+    KeyValuePipe,
     PageHeader,
     WizardStepper,
     WizardNavigation,
@@ -58,6 +60,9 @@ export class WizardContainer implements DirtyComponent, OnInit {
 
   // Wizard Store
   readonly store = inject(WizardStore);
+
+  // Dev mode check
+  readonly isDevMode = isDevMode();
 
   // Recovery state
   readonly showRecoveryBanner = signal(false);

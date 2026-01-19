@@ -1,10 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output, isDevMode } from '@angular/core';
-import { KeyValuePipe } from '@angular/common';
-import { StepValidation, WizardStepId } from '../../models/wizard.model';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-wizard-navigation',
-  imports: [KeyValuePipe],
+  imports: [],
   templateUrl: './wizard-navigation.html',
   styleUrl: './wizard-navigation.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,13 +15,6 @@ export class WizardNavigation {
   isSubmitting = input.required<boolean>();
   isFirstStep = input.required<boolean>();
   isLastStep = input.required<boolean>();
-
-  // Debug inputs
-  currentStep = input<WizardStepId>();
-  currentStepValidation = input<StepValidation>();
-  allStepValidation = input<Record<WizardStepId, StepValidation>>();
-
-  readonly isDevMode = isDevMode();
 
   // Outputs
   previous = output<void>();

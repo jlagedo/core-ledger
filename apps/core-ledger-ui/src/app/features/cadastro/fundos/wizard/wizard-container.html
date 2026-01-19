@@ -1,20 +1,13 @@
 <app-page-header title="Cadastro de Fundo">
   <div class="d-flex align-items-center gap-3">
     <!-- Auto-save Status Indicator -->
-    <app-save-status-indicator
-      [status]="store.saveStatus()"
-      (retry)="retrySave()"
-    />
+    <app-save-status-indicator [status]="store.saveStatus()" (retry)="retrySave()" />
     <!-- Progress Badge -->
     <span class="wizard-progress-badge font-monospace">
       <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
       {{ store.progressPercentage() }}%
     </span>
-    <button
-      type="button"
-      class="btn btn-sm btn-secondary"
-      aria-label="Obter ajuda para esta página"
-    >
+    <button type="button" class="btn btn-sm btn-secondary" aria-label="Obter ajuda para esta página">
       <i class="bi bi-question-circle"></i>
       <span class="d-none d-sm-inline">Ajuda</span>
     </button>
@@ -26,21 +19,17 @@
     <!-- Main Content Area -->
     <div class="wizard-content">
       <!-- Recovery Banner -->
-      <app-recovery-banner
-        [showBanner]="showRecoveryBanner()"
-        [lastSavedAt]="recoveryDraft()?.updatedAt ?? null"
-        (restore)="restoreDraft()"
-        (dismiss)="dismissRecovery()"
-      />
+      <app-recovery-banner [showBanner]="showRecoveryBanner()" [lastSavedAt]="recoveryDraft()?.updatedAt ?? null"
+        (restore)="restoreDraft()" (dismiss)="dismissRecovery()" />
 
       <!-- Stepper: Progress Matrix -->
-      <app-wizard-stepper
+      <!-- <app-wizard-stepper
         [steps]="visibleSteps()"
         [currentStep]="currentStep()"
         [completedSteps]="store.completedSteps()"
         [stepValidation]="store.stepValidation()"
         (stepClick)="onStepClick($event)"
-      />
+      /> -->
 
       <!-- Step Content Card -->
       <div class="wizard-card">
@@ -64,71 +53,155 @@
         <!-- Card Body: Step Form -->
         <div class="wizard-card__body">
           @if (currentStepConfig(); as stepConfig) {
-            @switch (stepConfig.id) {
-              @case (1) {
-                <app-identificacao-step [stepConfig]="stepConfig" />
-              }
-              @case (2) {
-                <app-classificacao-step [stepConfig]="stepConfig" />
-              }
-              @case (3) {
-                <app-caracteristicas-step [stepConfig]="stepConfig" />
-              }
-              @case (4) {
-                <app-parametros-cota-step [stepConfig]="stepConfig" />
-              }
-              @case (5) {
-                <app-taxas-step [stepConfig]="stepConfig" />
-              }
-              @case (6) {
-                <app-prazos-step [stepConfig]="stepConfig" />
-              }
-              @case (7) {
-                <!-- Step 7: Classes CVM 175 -->
-                <app-classes-step [stepConfig]="stepConfig" />
-              }
-              @case (8) {
-                <!-- Step 8: Parâmetros FIDC (Condicional - só aparece para FIDC/FIDC_NP) -->
-                <app-parametros-fidc-step [stepConfig]="stepConfig" />
-              }
-              @case (9) {
-                <!-- Step 9: Vínculos Institucionais -->
-                <app-vinculos-step [stepConfig]="stepConfig" />
-              }
-              @case (10) {
-                <!-- Step 10: Upload de Documentos -->
-                <app-documentos-step [stepConfig]="stepConfig" />
-              }
-              @case (11) {
-                <!-- Step 11: Revisão e Submissão -->
-                <app-revisao-step [stepConfig]="stepConfig" />
-              }
-              @default {
-                <app-placeholder-step [stepConfig]="stepConfig" />
-              }
-            }
+          @switch (stepConfig.id) {
+          @case (1) {
+          <app-identificacao-step [stepConfig]="stepConfig" />
+          }
+          @case (2) {
+          <app-classificacao-step [stepConfig]="stepConfig" />
+          }
+          @case (3) {
+          <app-caracteristicas-step [stepConfig]="stepConfig" />
+          }
+          @case (4) {
+          <app-parametros-cota-step [stepConfig]="stepConfig" />
+          }
+          @case (5) {
+          <app-taxas-step [stepConfig]="stepConfig" />
+          }
+          @case (6) {
+          <app-prazos-step [stepConfig]="stepConfig" />
+          }
+          @case (7) {
+          <!-- Step 7: Classes CVM 175 -->
+          <app-classes-step [stepConfig]="stepConfig" />
+          }
+          @case (8) {
+          <!-- Step 8: Parâmetros FIDC (Condicional - só aparece para FIDC/FIDC_NP) -->
+          <app-parametros-fidc-step [stepConfig]="stepConfig" />
+          }
+          @case (9) {
+          <!-- Step 9: Vínculos Institucionais -->
+          <app-vinculos-step [stepConfig]="stepConfig" />
+          }
+          @case (10) {
+          <!-- Step 10: Upload de Documentos -->
+          <app-documentos-step [stepConfig]="stepConfig" />
+          }
+          @case (11) {
+          <!-- Step 11: Revisão e Submissão -->
+          <app-revisao-step [stepConfig]="stepConfig" />
+          }
+          @default {
+          <app-placeholder-step [stepConfig]="stepConfig" />
+          }
+          }
           }
         </div>
 
         <!-- Card Footer: Navigation -->
         <div class="wizard-card__footer">
-          <app-wizard-navigation
-            [canGoNext]="canGoNext()"
-            [canGoPrevious]="canGoPrevious()"
-            [canSubmit]="canSubmit()"
-            [isSubmitting]="isSubmitting()"
-            [isFirstStep]="isFirstStep()"
-            [isLastStep]="isLastStep()"
-            [currentStep]="currentStep()"
-            [currentStepValidation]="store.currentStepValidation()"
-            [allStepValidation]="store.stepValidation()"
-            (previous)="onPrevious()"
-            (next)="onNext()"
-            (submit)="onSubmit()"
-            (cancel)="onCancel()"
-          />
+          <app-wizard-navigation [canGoNext]="canGoNext()" [canGoPrevious]="canGoPrevious()" [canSubmit]="canSubmit()"
+            [isSubmitting]="isSubmitting()" [isFirstStep]="isFirstStep()" [isLastStep]="isLastStep()"
+            (previous)="onPrevious()" (next)="onNext()"
+            (submit)="onSubmit()" (cancel)="onCancel()" />
         </div>
       </div>
+
+      <!-- Debug Panel (dev mode only) -->
+      @if (isDevMode) {
+        <div style="background:#1a1a2e;border:1px solid #4a4a6a;padding:12px;margin-top:12px;font-family:monospace;font-size:11px;color:#e0e0e0;border-radius:4px">
+          <div style="color:#ff6b6b;font-weight:bold;margin-bottom:8px">🔧 DEBUG: Por que o botão está desabilitado?</div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">
+            <div>
+              <span style="color:#888">Step:</span>
+              <span style="color:#4ecdc4">{{ currentStep() }}</span>
+            </div>
+            <div>
+              <span style="color:#888">canGoNext:</span>
+              <span [style.color]="canGoNext() ? '#4ecdc4' : '#ff6b6b'">{{ canGoNext() }}</span>
+            </div>
+            <div>
+              <span style="color:#888">isSubmitting:</span>
+              <span [style.color]="isSubmitting() ? '#ff6b6b' : '#4ecdc4'">{{ isSubmitting() }}</span>
+            </div>
+          </div>
+
+          @if (store.currentStepValidation(); as validation) {
+            <div style="border-top:1px solid #4a4a6a;padding-top:8px;margin-top:8px">
+              <div style="color:#ffd93d;margin-bottom:4px">Step Validation:</div>
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px">
+                <div>
+                  <span style="color:#888">isValid:</span>
+                  <span [style.color]="validation.isValid ? '#4ecdc4' : '#ff6b6b'">{{ validation.isValid }}</span>
+                </div>
+                <div>
+                  <span style="color:#888">isDirty:</span>
+                  <span style="color:#4ecdc4">{{ validation.isDirty }}</span>
+                </div>
+              </div>
+              @if (validation.errors.length > 0) {
+                <div style="margin-top:8px;color:#ff6b6b">
+                  <div style="margin-bottom:4px">Errors:</div>
+                  @for (error of validation.errors; track error) {
+                    <div style="padding-left:8px">• {{ error }}</div>
+                  }
+                </div>
+              }
+              @if (validation.invalidFields && validation.invalidFields.length > 0) {
+                <div style="margin-top:8px;border-top:1px solid #4a4a6a;padding-top:8px">
+                  <div style="color:#ff6b6b;margin-bottom:4px">Invalid Fields ({{ validation.invalidFields.length }}):</div>
+                  @for (field of validation.invalidFields; track field.field) {
+                    <div style="padding-left:8px;margin-bottom:4px">
+                      <span style="color:#ffd93d">{{ field.field }}:</span>
+                      @for (err of field.errors; track $index) {
+                        <span style="color:#ff6b6b;margin-left:4px">{{ err }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (!canGoNext() && !isSubmitting()) {
+            <div style="border-top:1px solid #4a4a6a;padding-top:8px;margin-top:8px;color:#ffd93d">
+              <div style="margin-bottom:4px">❌ Botão desabilitado porque:</div>
+              @if (store.currentStepValidation(); as v) {
+                @if (!v.isValid) {
+                  <div style="padding-left:8px;color:#ff6b6b">• Step validation isValid = false</div>
+                }
+                @if (!v.isDirty) {
+                  <div style="padding-left:8px;color:#ff6b6b">• Form não foi tocado (isDirty = false)</div>
+                }
+              }
+            </div>
+          }
+
+          @if (isLastStep()) {
+            <div style="border-top:1px solid #4a4a6a;padding-top:8px;margin-top:8px">
+              <div style="color:#ffd93d;margin-bottom:4px">All Steps Validation (for Submit):</div>
+              <div>
+                <span style="color:#888">canSubmit:</span>
+                <span [style.color]="canSubmit() ? '#4ecdc4' : '#ff6b6b'">{{ canSubmit() }}</span>
+              </div>
+              @if (store.stepValidation(); as allValidation) {
+                <div style="margin-top:4px;font-size:10px">
+                  @for (entry of allValidation | keyvalue; track entry.key) {
+                    <div>
+                      <span style="color:#888">Step {{ entry.key }}:</span>
+                      <span [style.color]="entry.value.isValid ? '#4ecdc4' : '#ff6b6b'">
+                        {{ entry.value.isValid ? '✓' : '✗' }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
     </div>
 
     <!-- Sidebar: Quick Stats (Desktop only) -->
@@ -181,27 +254,22 @@
           </div>
           <ul class="wizard-nav-list">
             @for (step of visibleSteps(); track step.id) {
-              <li
-                class="wizard-nav-item"
-                [class.wizard-nav-item--completed]="store.completedSteps().has(step.id)"
-                [class.wizard-nav-item--current]="step.id === currentStep()"
-                [class.wizard-nav-item--clickable]="store.completedSteps().has(step.id) || step.id === currentStep()"
-                [class.wizard-nav-item--conditional]="step.conditional"
-                (click)="onStepClick(step.id)"
-                (keydown.enter)="onStepClick(step.id)"
-                [attr.tabindex]="store.completedSteps().has(step.id) || step.id === currentStep() ? 0 : -1"
-                role="button"
-              >
-                <span class="wizard-nav-item__number font-monospace">{{ step.id.toString().padStart(2, '0') }}</span>
-                <span class="wizard-nav-item__label">{{ step.label }}</span>
-                <span class="wizard-nav-item__status font-monospace">
-                  @if (store.completedSteps().has(step.id)) {
-                    ✓
-                  } @else if (step.id === currentStep()) {
-                    ▸
-                  }
-                </span>
-              </li>
+            <li class="wizard-nav-item" [class.wizard-nav-item--completed]="store.completedSteps().has(step.id)"
+              [class.wizard-nav-item--current]="step.id === currentStep()"
+              [class.wizard-nav-item--clickable]="store.completedSteps().has(step.id) || step.id === currentStep()"
+              [class.wizard-nav-item--conditional]="step.conditional" (click)="onStepClick(step.id)"
+              (keydown.enter)="onStepClick(step.id)"
+              [attr.tabindex]="store.completedSteps().has(step.id) || step.id === currentStep() ? 0 : -1" role="button">
+              <span class="wizard-nav-item__number font-monospace">{{ step.id.toString().padStart(2, '0') }}</span>
+              <span class="wizard-nav-item__label">{{ step.label }}</span>
+              <span class="wizard-nav-item__status font-monospace">
+                @if (store.completedSteps().has(step.id)) {
+                ✓
+                } @else if (step.id === currentStep()) {
+                ▸
+                }
+              </span>
+            </li>
             }
           </ul>
         </div>
@@ -212,7 +280,7 @@
   <!-- ARIA Live Region -->
   <div aria-atomic="true" aria-live="polite" class="visually-hidden" role="status">
     @if (isSubmitting()) {
-      Salvando fundo, por favor aguarde...
+    Salvando fundo, por favor aguarde...
     }
   </div>
 </main>
