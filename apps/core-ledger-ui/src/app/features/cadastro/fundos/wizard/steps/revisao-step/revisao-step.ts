@@ -70,7 +70,7 @@ import { ParametrosFidcFormData } from '../../models/parametros-fidc.model';
 /**
  * Step completeness status
  */
-export type StepStatus = 'complete' | 'incomplete' | 'optional' | 'warning';
+export type StepStatus = 'complete' | 'incomplete';
 
 /**
  * Section summary for display
@@ -190,40 +190,52 @@ export class RevisaoStep {
     const completedSteps = this.wizardStore.completedSteps();
     const validation = this.wizardStore.stepValidation();
 
-    return steps.map((step) => {
-      const isComplete = completedSteps.has(step.id);
-      const stepValidation = validation[step.id];
-      const hasData = this.hasStepData(step.key);
-      const isOptional = this.isStepOptional(step.key);
+    // Excluir o step de revisão (11) do resumo - não faz sentido exibir o próprio step
+    // Também excluir steps opcionais sem dados - não poluir o resumo com seções vazias
+    return steps
+      .filter((step) => step.key !== 'revisao')
+      .filter((step) => {
+        const isOptional = this.isStepOptional(step.key);
+        const hasData = this.hasStepData(step.key);
+        // Mostrar sempre os steps obrigatórios, e opcionais apenas se tiverem dados
+        return !isOptional || hasData;
+      })
+      .map((step) => {
+        const isComplete = completedSteps.has(step.id);
+        const stepValidation = validation[step.id];
+        const hasData = this.hasStepData(step.key);
+        const isOptional = this.isStepOptional(step.key);
 
-      let status: StepStatus;
-      let statusLabel: string;
+        let status: StepStatus;
+        let statusLabel: string;
 
-      if (isComplete && stepValidation?.isValid) {
-        status = 'complete';
-        statusLabel = 'Completo';
-      } else if (isOptional && !hasData) {
-        status = 'optional';
-        statusLabel = 'Não configurado (opcional)';
-      } else if (isOptional && hasData && !isComplete) {
-        status = 'warning';
-        statusLabel = 'Incompleto (opcional)';
-      } else {
-        status = 'incomplete';
-        statusLabel = 'Incompleto';
-      }
+        // A step is complete if:
+        // 1. It's in completedSteps AND has valid validation, OR
+        // 2. It's in completedSteps AND has data (for restored drafts where
+        //    validation hasn't run yet because user hasn't visited the step)
+        // This aligns with wizard-stepper which only checks completedSteps
+        const isValidatedComplete = isComplete && stepValidation?.isValid;
+        const isRestoredComplete = isComplete && hasData && !stepValidation?.isDirty;
 
-      return {
-        stepId: step.id,
-        key: step.key,
-        label: step.label,
-        icon: step.icon,
-        status,
-        statusLabel,
-        isOptional,
-        hasData,
-      };
-    });
+        if (isValidatedComplete || isRestoredComplete) {
+          status = 'complete';
+          statusLabel = 'Completo';
+        } else {
+          status = 'incomplete';
+          statusLabel = 'Incompleto';
+        }
+
+        return {
+          stepId: step.id,
+          key: step.key,
+          label: step.label,
+          icon: step.icon,
+          status,
+          statusLabel,
+          isOptional,
+          hasData,
+        };
+      });
   });
 
   // ========== Computed: Validation ==========

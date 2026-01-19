@@ -81,23 +81,12 @@
           class="checklist-item"
           [class.checklist-item--complete]="section.status === 'complete'"
           [class.checklist-item--incomplete]="section.status === 'incomplete'"
-          [class.checklist-item--optional]="section.status === 'optional'"
-          [class.checklist-item--warning]="section.status === 'warning'"
         >
           <span class="checklist-status">
-            @switch (section.status) {
-              @case ('complete') {
-                <i class="bi bi-check-circle-fill"></i>
-              }
-              @case ('incomplete') {
-                <i class="bi bi-x-circle-fill"></i>
-              }
-              @case ('optional') {
-                <i class="bi bi-circle"></i>
-              }
-              @case ('warning') {
-                <i class="bi bi-exclamation-circle-fill"></i>
-              }
+            @if (section.status === 'complete') {
+              <i class="bi bi-check-circle-fill"></i>
+            } @else {
+              <i class="bi bi-x-circle-fill"></i>
             }
           </span>
           <span class="checklist-label">{{ section.label }}</span>

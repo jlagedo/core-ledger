@@ -169,12 +169,39 @@ export const WizardStore = signalStore(
 
       /**
        * Pode submeter o wizard?
-       * Apenas steps visíveis devem estar válidos
+       * Apenas steps visíveis (exceto revisão) devem estar válidos.
+       * O step de revisão (11) não é um step de entrada de dados,
+       * ele é apenas para o usuário revisar os dados antes de submeter.
        */
       canSubmit: computed<boolean>(() => {
         const validation = store.stepValidation();
         const visibleIds = visibleStepIds();
-        return Array.from(visibleIds).every((id) => validation[id]?.isValid ?? false);
+        const completed = store.completedSteps();
+        const stepDataMap = store.stepData();
+        const steps = visibleSteps();
+
+        // Excluir step de revisão (11) da validação - ele não é um step de dados
+        return Array.from(visibleIds)
+          .filter((id) => id !== LAST_STEP_ID)
+          .every((id) => {
+            const stepValidation = validation[id];
+
+            // Case 1: Step has been validated and is valid
+            if (stepValidation?.isValid) {
+              return true;
+            }
+
+            // Case 2: Step is in completedSteps and has data (restored draft
+            // where validation hasn't run yet because user hasn't visited the step)
+            const stepConfig = steps.find((s) => s.id === id);
+            const hasData = stepConfig
+              ? stepDataMap[stepConfig.key] != null
+              : false;
+            const isRestoredComplete =
+              completed.has(id) && hasData && !stepValidation?.isDirty;
+
+            return isRestoredComplete;
+          });
       }),
 
       /**

@@ -148,23 +148,6 @@
         color: var(--bs-danger);
       }
     }
-
-    &--optional {
-      border-left: 3px solid var(--bs-secondary);
-      opacity: 0.8;
-
-      .checklist-status {
-        color: var(--bs-secondary);
-      }
-    }
-
-    &--warning {
-      border-left: 3px solid var(--bs-warning);
-
-      .checklist-status {
-        color: var(--bs-warning);
-      }
-    }
   }
 
   .checklist-status {

@@ -319,10 +319,9 @@ export class DocumentosStep implements OnInit, OnDestroy {
       invalidFields,
     });
 
-    // Mark step complete if any documents added (but not required)
-    if (isDirty) {
-      this.wizardStore.markStepComplete(stepId);
-    }
+    // Optional step: always mark as complete once visited
+    // User can proceed without uploading any documents
+    this.wizardStore.markStepComplete(stepId);
   }
 
   private collectInvalidFields(): InvalidFieldInfo[] {

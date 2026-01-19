@@ -43,6 +43,40 @@ $card-radius: 2px;
 }
 
 // ============================================================
+// SIDEBAR — Fixed Position While Content Scrolls
+// ============================================================
+
+.wizard-sidebar {
+  position: sticky;
+  top: calc(var(--header-height, 67px) + 1rem);
+  max-height: calc(100vh - var(--header-height, 67px) - 2rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  // Custom scrollbar for sidebar overflow
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--table-border-color);
+    border-radius: 2px;
+
+    &:hover {
+      background: var(--bs-secondary-color);
+    }
+  }
+
+  // Firefox scrollbar
+  scrollbar-width: thin;
+  scrollbar-color: var(--table-border-color) transparent;
+}
+
+// ============================================================
 // PROGRESS BADGE — Header Element
 // ============================================================
 
