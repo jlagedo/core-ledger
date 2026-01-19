@@ -31,5 +31,9 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadChildren: () => import('./features/cadastro/cadastro.routes').then(m => m.CADASTRO_ROUTES),
   },
+  {
+    path: 'dev',
+    loadChildren: () => import('./features/dev/dev.routes').then(m => m.DEV_ROUTES),
+  },
   { path: '**', redirectTo: '/login' },
 ];

@@ -33,6 +33,17 @@ export class MenuService {
         },
       ],
     },
+    {
+      label: 'Dev',
+      icon: 'bi-wrench',
+      children: [
+        {
+          label: 'Assistente Panel',
+          icon: '',
+          route: '/dev/assistente-panel',
+        },
+      ],
+    },
   ]);
 
   readonly menuItems = this._menuItems.asReadonly();
