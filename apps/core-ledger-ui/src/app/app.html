@@ -6,13 +6,16 @@
   Pular para conteúdo principal
 </a>
 
-<div class="d-flex flex-nowrap">
+<div class="d-flex flex-nowrap"
+     [style.--sidenav-width]="isLoggedIn() ? (isSidenavCollapsed() ? '4rem' : '15rem') : '0'">
   @if (isLoggedIn()) {
   <app-sidenav (sidenavToggle)="onSidenavToggle($event)" />
   }
 
   <main id="main-content"
-        class="flex-fill p-0 overflow-y-auto vh-100"
+        class="flex-fill p-0 overflow-y-auto"
+        [class.main-content--sidenav-expanded]="isLoggedIn() && !isSidenavCollapsed()"
+        [class.main-content--sidenav-collapsed]="isLoggedIn() && isSidenavCollapsed()"
         tabindex="-1">
     <router-outlet />
   </main>

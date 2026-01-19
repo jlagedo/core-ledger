@@ -13,6 +13,8 @@ export class WizardStepper {
   currentStep = input.required<WizardStepId>();
   completedSteps = input.required<Set<WizardStepId>>();
   stepValidation = input.required<Record<WizardStepId, StepValidation>>();
+  /** Whether the current step form is valid (enables actionable highlight on next step) */
+  currentStepValid = input<boolean>(false);
 
   // Outputs
   stepClick = output<WizardStepId>();
@@ -44,6 +46,47 @@ export class WizardStepper {
   });
 
   /**
+   * Computes the next actionable step ID.
+   * This is the first incomplete step that the user can navigate to:
+   * - All previous steps must be completed, OR
+   * - It's immediately after the current step AND current step is valid
+   */
+  nextActionableStep = computed((): WizardStepId | null => {
+    const current = this.currentStep();
+    const completed = this.completedSteps();
+    const visibleSteps = this.steps();
+    const currentIsValid = this.currentStepValid();
+
+    // Find the first incomplete step that is reachable
+    for (let i = 0; i < visibleSteps.length; i++) {
+      const step = visibleSteps[i];
+
+      // Skip completed steps
+      if (completed.has(step.id)) {
+        continue;
+      }
+
+      // Skip current step
+      if (step.id === current) {
+        continue;
+      }
+
+      // Check if this step is reachable:
+      // 1. All previous steps are completed, OR
+      // 2. It's immediately after the current step AND current step is valid
+      const allPreviousCompleted = visibleSteps.slice(0, i).every((s) => completed.has(s.id));
+      const isImmediatelyAfterCurrent =
+        i > 0 && visibleSteps[i - 1].id === current && currentIsValid;
+
+      if (allPreviousCompleted || isImmediatelyAfterCurrent) {
+        return step.id;
+      }
+    }
+
+    return null;
+  });
+
+  /**
    * Determina o status visual de um passo
    */
   getStepStatus(stepId: WizardStepId): StepStatus {
@@ -52,6 +95,10 @@ export class WizardStepper {
     }
     if (stepId === this.currentStep()) {
       return 'current';
+    }
+    // Check if this is the next actionable step
+    if (stepId === this.nextActionableStep()) {
+      return 'actionable';
     }
     const validation = this.stepValidation()[stepId];
     if (validation?.errors && validation.errors.length > 0) {
@@ -70,6 +117,8 @@ export class WizardStepper {
         return '[OK]';
       case 'current':
         return '[>>>]';
+      case 'actionable':
+        return '[→]';
       case 'error':
         return '[ERR]';
       case 'pending':
@@ -82,8 +131,12 @@ export class WizardStepper {
    * Verifica se o passo pode ser clicado
    */
   isStepClickable(stepId: WizardStepId): boolean {
-    // Pode clicar se estiver concluído ou for o passo atual
-    return this.completedSteps().has(stepId) || stepId === this.currentStep();
+    // Pode clicar se estiver concluído, for o passo atual, ou for o próximo acionável
+    return (
+      this.completedSteps().has(stepId) ||
+      stepId === this.currentStep() ||
+      stepId === this.nextActionableStep()
+    );
   }
 
   /**

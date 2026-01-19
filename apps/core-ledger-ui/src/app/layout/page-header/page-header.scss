@@ -27,25 +27,35 @@
 
 :host {
   display: block;
-  position: sticky;
-  top: 0;
-  z-index: 1020;
+}
+
+// Spacer element - takes up space in document flow to push content below fixed header
+.page-header-spacer {
+  height: var(--header-height, 67px);
   margin-bottom: 1rem;
 }
 
 // ============================================================
 // HEADER WRAPPER
 // Uses shared --header-height for alignment with sidenav
+// Fixed positioning keeps header at top while content scrolls
 // ============================================================
 
 .terminal-header {
   --grid-line: var(--bs-border-color);
   --terminal-glow: var(--accent-amber, #FFA028);
 
+  // Fixed positioning - header stays at top of viewport
+  position: fixed;
+  top: 0;
+  left: var(--sidenav-width, 0);
+  right: 0;
+  z-index: 1020;
+  transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
   background: var(--bs-body-bg);
   border-bottom: 1px solid var(--grid-line);
   animation: header-slide-in 0.3s ease-out;
-  position: relative;
   // Ensure total height matches sidenav header for visual alignment
   min-height: var(--header-height, 67px);
   box-sizing: border-box;

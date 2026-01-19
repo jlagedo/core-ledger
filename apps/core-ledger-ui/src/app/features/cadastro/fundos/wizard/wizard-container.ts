@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal, isDevMode } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal, isDevMode, computed } from '@angular/core';
 import { KeyValuePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DirtyComponent } from './guards/unsaved-changes.guard';
 import { WizardStore } from './wizard-store';
-import { WIZARD_STEPS } from './models/wizard.model';
+import { WIZARD_STEPS, WizardStepId } from './models/wizard.model';
 import { WizardDraft } from './models/persistence.model';
 import { WizardPersistenceService } from './services/wizard-persistence.service';
 import { WizardStepper } from './components/wizard-stepper/wizard-stepper';
@@ -99,6 +99,65 @@ export class WizardContainer implements DirtyComponent, OnInit {
   readonly isFirstStep = this.store.isFirstStep;
   readonly isLastStep = this.store.isLastStep;
   readonly isSubmitting = this.store.isSubmitting;
+
+  /**
+   * Computes the next actionable step ID.
+   * This is the first incomplete step that the user can navigate to:
+   * - All previous steps must be completed, OR
+   * - It's immediately after the current step AND current step is valid
+   */
+  readonly nextActionableStep = computed((): WizardStepId | null => {
+    const current = this.currentStep();
+    const completed = this.store.completedSteps();
+    const visible = this.visibleSteps();
+    const currentIsValid = this.canGoNext();
+
+    // Find the first incomplete step that is reachable
+    for (let i = 0; i < visible.length; i++) {
+      const step = visible[i];
+
+      // Skip completed steps
+      if (completed.has(step.id)) {
+        continue;
+      }
+
+      // Skip current step
+      if (step.id === current) {
+        continue;
+      }
+
+      // Check if this step is reachable:
+      // 1. All previous steps are completed, OR
+      // 2. It's immediately after the current step AND current step is valid
+      const allPreviousCompleted = visible.slice(0, i).every((s) => completed.has(s.id));
+      const isImmediatelyAfterCurrent =
+        i > 0 && visible[i - 1].id === current && currentIsValid;
+
+      if (allPreviousCompleted || isImmediatelyAfterCurrent) {
+        return step.id;
+      }
+    }
+
+    return null;
+  });
+
+  /**
+   * Checks if a step is the next actionable step
+   */
+  isStepActionable(stepId: WizardStepId): boolean {
+    return stepId === this.nextActionableStep();
+  }
+
+  /**
+   * Checks if a step can be clicked (completed, current, or actionable)
+   */
+  isStepClickable(stepId: WizardStepId): boolean {
+    return (
+      this.store.completedSteps().has(stepId) ||
+      stepId === this.currentStep() ||
+      stepId === this.nextActionableStep()
+    );
+  }
 
   /**
    * DirtyComponent interface implementation.

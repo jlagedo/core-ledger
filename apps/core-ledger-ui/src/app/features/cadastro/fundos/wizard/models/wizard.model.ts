@@ -11,7 +11,8 @@ export type WizardStepId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 export type StepCondition = 'fidc';
 
 // Estados visuais do passo
-export type StepStatus = 'pending' | 'current' | 'completed' | 'error';
+// 'actionable' = próximo passo disponível (current step is valid, this is next in sequence)
+export type StepStatus = 'pending' | 'current' | 'completed' | 'error' | 'actionable';
 
 /**
  * Configuração de um passo do wizard

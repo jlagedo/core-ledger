@@ -32,3 +32,16 @@
 #main-content:focus {
   outline: none;
 }
+
+// Main content layout adjustments for fixed sidenav
+// Widths must match sidenav widths in sidenav.html (4rem collapsed, 15rem expanded)
+// Note: Page-header spacer element handles vertical spacing below fixed header
+.main-content--sidenav-expanded {
+  margin-left: 15rem;
+  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.main-content--sidenav-collapsed {
+  margin-left: 4rem;
+  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}

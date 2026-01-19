@@ -309,6 +309,7 @@ export const WizardStore = signalStore(
        * Navega para um passo específico
        * Permite navegar livremente para passos já concluídos
        * ou para o próximo passo se o atual estiver válido
+       * ou para qualquer passo onde todos os anteriores estão concluídos
        * Só permite navegação para steps visíveis
        */
       goToStep(stepId: WizardStepId): void {
@@ -318,10 +319,18 @@ export const WizardStore = signalStore(
         }
 
         const isCompleted = store.completedSteps().has(stepId);
+        const isCurrent = stepId === store.currentStep();
         const isNext = stepId === findNextVisibleStep(store.currentStep());
         const canGoToNext = isNext && store.canGoNext();
 
-        if (isCompleted || canGoToNext || stepId === store.currentStep()) {
+        // Check if all previous steps are completed (allows jumping ahead)
+        const visibleSteps = store.visibleSteps();
+        const targetIndex = visibleSteps.findIndex((s) => s.id === stepId);
+        const allPreviousCompleted =
+          targetIndex > 0 &&
+          visibleSteps.slice(0, targetIndex).every((s) => store.completedSteps().has(s.id));
+
+        if (isCompleted || canGoToNext || isCurrent || allPreviousCompleted) {
           patchState(store, { currentStep: stepId });
         }
       },

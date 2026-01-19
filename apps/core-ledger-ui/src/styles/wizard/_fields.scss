@@ -81,11 +81,18 @@
   &::placeholder {
     color: var(--terminal-text-placeholder);
     font-style: italic;
+    transition: opacity 0.15s ease;
   }
 
   &:focus {
     border-color: var(--accent-amber);
     box-shadow: 0 0 0 2px var(--amber-15);
+
+    // Significantly reduce placeholder visibility on focus
+    // Prevents users from thinking placeholder is typed text
+    &::placeholder {
+      opacity: 0.35;
+    }
   }
 
   &.is-valid {

@@ -70,6 +70,7 @@
   --input-focus-border: #{map.get($t, input-focus)};
   --input-focus-shadow: #{map.get($t, input-focus-shadow)};
   --input-placeholder-color: #{map.get($t, input-placeholder)};
+  --input-placeholder-focus-color: #{map.get($t, input-placeholder-focus)};
   --input-error-bg: #{map.get($t, input-error-bg)};
 
   // --- Table ---

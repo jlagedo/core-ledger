@@ -256,10 +256,11 @@
             @for (step of visibleSteps(); track step.id) {
             <li class="wizard-nav-item" [class.wizard-nav-item--completed]="store.completedSteps().has(step.id)"
               [class.wizard-nav-item--current]="step.id === currentStep()"
-              [class.wizard-nav-item--clickable]="store.completedSteps().has(step.id) || step.id === currentStep()"
+              [class.wizard-nav-item--actionable]="isStepActionable(step.id)"
+              [class.wizard-nav-item--clickable]="isStepClickable(step.id)"
               [class.wizard-nav-item--conditional]="step.conditional" (click)="onStepClick(step.id)"
               (keydown.enter)="onStepClick(step.id)"
-              [attr.tabindex]="store.completedSteps().has(step.id) || step.id === currentStep() ? 0 : -1" role="button">
+              [attr.tabindex]="isStepClickable(step.id) ? 0 : -1" role="button">
               <span class="wizard-nav-item__number font-monospace">{{ step.id.toString().padStart(2, '0') }}</span>
               <span class="wizard-nav-item__label">{{ step.label }}</span>
               <span class="wizard-nav-item__status font-monospace">
@@ -267,6 +268,8 @@
                 ✓
                 } @else if (step.id === currentStep()) {
                 ▸
+                } @else if (isStepActionable(step.id)) {
+                →
                 }
               </span>
             </li>

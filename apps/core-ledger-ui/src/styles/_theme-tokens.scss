@@ -67,6 +67,7 @@ $theme-tokens: (
     input-focus: $daylight-amber,
     input-focus-shadow: 0 0 0 0.25rem rgba($daylight-amber, 0.15),
     input-placeholder: $daylight-muted,
+    input-placeholder-focus: rgba($daylight-muted, 0.5),
 
     // --- Tables (CLEAR HIERARCHY) ---
     table-bg: $daylight-cream,
@@ -272,6 +273,7 @@ $theme-tokens: (
     input-focus: $accent-blue,
     input-focus-shadow: 0 0 0 0.25rem rgba($accent-blue, 0.25),
     input-placeholder: $terminal-text-placeholder,
+    input-placeholder-focus: rgba($terminal-text-placeholder, 0.35),
 
     // --- Tables (Bloomberg terminal grid style) ---
     table-bg: rgba(10, 10, 10, 0.95),

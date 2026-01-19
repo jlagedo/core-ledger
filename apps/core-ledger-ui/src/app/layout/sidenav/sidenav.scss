@@ -46,7 +46,11 @@
   --flyout-dot-glow: 0 0 6px var(--terminal-glow);
   --flyout-dot-glow-active: 0 0 8px var(--terminal-glow);
 
-  position: relative;
+  // Fixed positioning - sidenav stays in place while content scrolls
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1040;
   background-color: var(--sidenav-bg);
   color: var(--sidenav-color);
   border-color: var(--sidenav-border-color) !important;

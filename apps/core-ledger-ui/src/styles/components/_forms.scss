@@ -21,10 +21,16 @@
   &:focus {
     border-color: var(--input-focus-border);
     box-shadow: var(--input-focus-shadow);
+
+    // Dim placeholder significantly on focus to prevent confusion with typed text
+    &::placeholder {
+      color: var(--input-placeholder-focus-color);
+    }
   }
 
   &::placeholder {
     color: var(--input-placeholder-color);
+    transition: color $transition-fast;
   }
 
   &:disabled,

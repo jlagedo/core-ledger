@@ -217,7 +217,6 @@
                   type="date"
                   class="form-control step-field__input"
                   [class.is-invalid]="isFieldInvalid(i, 'dataFimVigencia') || getTaxaGroup(i).hasError('dataFimAnterior')"
-                  [class.is-valid]="isFieldValid(i, 'dataFimVigencia') && !getTaxaGroup(i).hasError('dataFimAnterior')"
                   [id]="'dataFimVigencia-' + i"
                   formControlName="dataFimVigencia"
                 />

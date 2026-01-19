@@ -362,6 +362,54 @@ $glow-spread: 12px;
   }
 }
 
+// --- ACTIONABLE: Next Step Ready (Indigo Beacon) ---
+.wizard-step--actionable {
+  background: linear-gradient(135deg, var(--indigo-10) 0%, var(--indigo-5) 100%);
+  border-color: var(--accent-indigo);
+  box-shadow: 0 0 12px var(--indigo-15);
+  cursor: pointer;
+
+  // Pulsing border glow
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--accent-indigo);
+    border-radius: 2px;
+    animation: actionable-pulse 2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .wizard-step__label {
+    color: var(--accent-indigo);
+    text-shadow: 0 0 8px var(--indigo-30);
+  }
+
+  .wizard-step__status {
+    color: var(--accent-indigo);
+    opacity: 1;
+    animation: actionable-arrow 1.2s ease-in-out infinite;
+  }
+
+  &:hover {
+    background: linear-gradient(135deg, var(--indigo-15) 0%, var(--indigo-8) 100%);
+    box-shadow: 0 0 20px var(--indigo-25);
+
+    .wizard-step__label {
+      text-shadow: 0 0 12px var(--indigo-40);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--indigo-30);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
 // ============================================================
 // CURRENT STEP INFO — Mobile/Accessibility
 // ============================================================
@@ -435,6 +483,28 @@ $glow-spread: 12px;
 @keyframes error-flash {
   0%, 100% { opacity: 1; }
   25%, 75% { opacity: 0.4; }
+}
+
+@keyframes actionable-pulse {
+  0%, 100% {
+    opacity: 0.6;
+    box-shadow: 0 0 8px var(--indigo-20);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 16px var(--indigo-35);
+  }
+}
+
+@keyframes actionable-arrow {
+  0%, 100% {
+    opacity: 0.8;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
 }
 
 // ============================================================
@@ -529,6 +599,27 @@ $glow-spread: 12px;
     }
   }
 
+  .wizard-step--actionable {
+    background: linear-gradient(135deg, var(--indigo-8) 0%, var(--indigo-4) 100%);
+    border-color: var(--daylight-indigo);
+    box-shadow: 0 2px 8px var(--indigo-10);
+
+    &::after {
+      border-color: var(--daylight-indigo);
+    }
+
+    .wizard-step__label,
+    .wizard-step__status {
+      color: var(--daylight-indigo);
+      text-shadow: none;
+    }
+
+    &:hover {
+      background: linear-gradient(135deg, var(--indigo-12) 0%, var(--indigo-6) 100%);
+      box-shadow: 0 4px 12px var(--indigo-15);
+    }
+  }
+
   .wizard-step__tooltip {
     background: var(--surface-white);
     border-color: var(--daylight-amber);
@@ -573,6 +664,17 @@ $glow-spread: 12px;
       animation: none !important;
       opacity: 1;
       transform: scaleX(1);
+    }
+  }
+
+  .wizard-step--actionable {
+    .wizard-step__status {
+      animation: none !important;
+    }
+
+    &::after {
+      animation: none !important;
+      opacity: 1;
     }
   }
 }
