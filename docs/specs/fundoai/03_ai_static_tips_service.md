@@ -304,60 +304,128 @@ export class AssistenteService {
 
 ## Test Plan
 
+> **Testing Directive**: This slice tests a service (not a UI component). Per `docs/testing/angular-ui-testing-directive.md`, service unit tests are acceptable to test directly since they have no user-visible output. Use Vitest patterns (`vi.useFakeTimers()`) for async operations.
+
 ### Unit Tests
 
 ```typescript
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AssistenteService } from './assistente.service';
+
 describe('AssistenteService', () => {
   let service: AssistenteService;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     TestBed.configureTestingModule({});
     service = TestBed.inject(AssistenteService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('should return tips for identificacao step', (done) => {
-    service.obterDicasPorEtapa('identificacao').subscribe(response => {
-      expect(response.dicas.length).toBeGreaterThan(0);
-      done();
+  it('returns tips with proper structure for identificacao step', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('identificacao').subscribe(response => {
+        expect(response.dicas.length).toBeGreaterThan(0);
+        expect(response.dicas[0]).toHaveProperty('id');
+        expect(response.dicas[0]).toHaveProperty('tipo');
+        expect(response.dicas[0]).toHaveProperty('titulo');
+        expect(response.dicas[0]).toHaveProperty('conteudo');
+        expect(response.dicas[0]).toHaveProperty('relevancia');
+        expect(response.dicas[0]).toHaveProperty('camposRelacionados');
+        resolve();
+      });
     });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
   });
 
-  it('should return tips for taxas step', (done) => {
-    service.obterDicasPorEtapa('taxas').subscribe(response => {
-      expect(response.dicas.length).toBeGreaterThanOrEqual(3);
-      expect(response.dicas[0].tipo).toBeDefined();
-      done();
+  it('returns multiple tips for taxas step with different tipos', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(response => {
+        expect(response.dicas.length).toBeGreaterThanOrEqual(3);
+        const tipos = response.dicas.map(d => d.tipo);
+        expect(tipos).toContain('referencia');
+        resolve();
+      });
     });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
   });
 
-  it('should filter tips by campo', (done) => {
-    service.obterDicasPorCampo('taxas', 'taxaAdministracao').subscribe(response => {
-      expect(response.dicas.every(d =>
-        d.camposRelacionados.includes('taxaAdministracao')
-      )).toBe(true);
-      done();
+  it('filters tips by campo returning only matching results', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorCampo('taxas', 'taxaAdministracao').subscribe(response => {
+        expect(response.dicas.length).toBeGreaterThan(0);
+        expect(response.dicas.every(d =>
+          d.camposRelacionados.includes('taxaAdministracao')
+        )).toBe(true);
+        resolve();
+      });
     });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
   });
 
-  it('should sort tips by relevancia descending', (done) => {
-    service.obterDicasPorEtapa('taxas').subscribe(response => {
-      for (let i = 1; i < response.dicas.length; i++) {
-        expect(response.dicas[i - 1].relevancia)
-          .toBeGreaterThanOrEqual(response.dicas[i].relevancia);
-      }
-      done();
+  it('sorts tips by relevancia in descending order', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(response => {
+        for (let i = 1; i < response.dicas.length; i++) {
+          expect(response.dicas[i - 1].relevancia)
+            .toBeGreaterThanOrEqual(response.dicas[i].relevancia);
+        }
+        resolve();
+      });
     });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
   });
 
-  it('should return empty array for unknown step', (done) => {
-    service.obterDicasPorEtapa('unknown' as any).subscribe(response => {
-      expect(response.dicas).toEqual([]);
-      done();
+  it('returns empty array for unknown wizard step', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('unknown' as any).subscribe(response => {
+        expect(response.dicas).toEqual([]);
+        expect(response.temMaisDicas).toBe(false);
+        resolve();
+      });
     });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
+  });
+
+  it('includes fonte reference for regulatory tips', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('classificacao').subscribe(response => {
+        const tipWithFonte = response.dicas.find(d => d.fonte);
+        expect(tipWithFonte).toBeTruthy();
+        expect(tipWithFonte!.fonte!.documento).toBeDefined();
+        resolve();
+      });
+    });
+
+    vi.advanceTimersByTime(1000);
+    await responsePromise;
+  });
+
+  it('returns all tips across all steps via obterTodasDicas', async () => {
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterTodasDicas().subscribe(allTips => {
+        expect(allTips).toHaveProperty('identificacao');
+        expect(allTips).toHaveProperty('taxas');
+        expect(allTips).toHaveProperty('revisao');
+        resolve();
+      });
+    });
+
+    await responsePromise;
   });
 });
 ```

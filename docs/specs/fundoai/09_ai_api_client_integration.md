@@ -294,19 +294,34 @@ Ensure the Angular proxy forwards API requests:
 
 ## Test Plan
 
+> **Testing Directive**: This slice tests a service with API integration. Per `docs/testing/angular-ui-testing-directive.md`, service unit tests are acceptable to test directly since they have no user-visible output. Use Vitest patterns (`vi.useFakeTimers()`, `vi.fn()`) for async operations and mocking.
+
 ### Unit Tests
 
 ```typescript
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { AssistenteService } from './assistente.service';
+import { AssistenteClient, DicasResponse } from '@core-ledger/api-client';
+
 describe('AssistenteService - API Integration', () => {
   let service: AssistenteService;
-  let mockApiClient: jasmine.SpyObj<AssistenteClient>;
+  let mockApiClient: {
+    obterDicasPorEtapa: ReturnType<typeof vi.fn>;
+    obterDicas: ReturnType<typeof vi.fn>;
+    registrarFeedback: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
-    mockApiClient = jasmine.createSpyObj('AssistenteClient', [
-      'obterDicasPorEtapa',
-      'obterDicas',
-      'registrarFeedback'
-    ]);
+    vi.useFakeTimers();
+
+    mockApiClient = {
+      obterDicasPorEtapa: vi.fn(),
+      obterDicas: vi.fn(),
+      registrarFeedback: vi.fn()
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -318,7 +333,11 @@ describe('AssistenteService - API Integration', () => {
     service = TestBed.inject(AssistenteService);
   });
 
-  it('should call API and map response', (done) => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('calls API and maps response to local format', async () => {
     const apiResponse: DicasResponse = {
       dicas: [{
         id: 'test-1',
@@ -331,30 +350,50 @@ describe('AssistenteService - API Integration', () => {
       temMaisDicas: false
     };
 
-    mockApiClient.obterDicasPorEtapa.and.returnValue(of(apiResponse));
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(of(apiResponse));
 
-    service.obterDicasPorEtapa('taxas').subscribe(response => {
-      expect(response.dicas.length).toBe(1);
-      expect(response.dicas[0].tipo).toBe('sugestao');
-      done();
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(response => {
+        expect(response.dicas.length).toBe(1);
+        expect(response.dicas[0].tipo).toBe('sugestao');
+        expect(response.dicas[0].titulo).toBe('Test');
+        expect(mockApiClient.obterDicasPorEtapa).toHaveBeenCalledWith(5); // taxas = step 5
+        resolve();
+      });
+    });
+
+    await responsePromise;
+  });
+
+  it('caches results for repeated requests to same step', async () => {
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(of({ dicas: [], temMaisDicas: false }));
+
+    await new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(() => {
+        service.obterDicasPorEtapa('taxas').subscribe(() => {
+          expect(mockApiClient.obterDicasPorEtapa).toHaveBeenCalledTimes(1);
+          resolve();
+        });
+      });
     });
   });
 
-  it('should cache results', (done) => {
-    mockApiClient.obterDicasPorEtapa.and.returnValue(of({ dicas: [], temMaisDicas: false }));
+  it('makes separate API calls for different steps', async () => {
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(of({ dicas: [], temMaisDicas: false }));
 
-    // First call
-    service.obterDicasPorEtapa('taxas').subscribe();
-    // Second call - should use cache
-    service.obterDicasPorEtapa('taxas').subscribe(() => {
-      expect(mockApiClient.obterDicasPorEtapa).toHaveBeenCalledTimes(1);
-      done();
+    await new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(() => {
+        service.obterDicasPorEtapa('prazos').subscribe(() => {
+          expect(mockApiClient.obterDicasPorEtapa).toHaveBeenCalledTimes(2);
+          resolve();
+        });
+      });
     });
   });
 
-  it('should retry on failure', fakeAsync(() => {
+  it('retries failed requests with exponential backoff', async () => {
     let attempts = 0;
-    mockApiClient.obterDicasPorEtapa.and.callFake(() => {
+    mockApiClient.obterDicasPorEtapa.mockImplementation(() => {
       attempts++;
       if (attempts < 3) {
         return throwError(() => new HttpErrorResponse({ status: 500 }));
@@ -362,33 +401,116 @@ describe('AssistenteService - API Integration', () => {
       return of({ dicas: [], temMaisDicas: false });
     });
 
-    service.obterDicasPorEtapa('taxas').subscribe();
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(() => {
+        resolve();
+      });
+    });
 
-    tick(1000); // First retry
-    tick(2000); // Second retry
+    // Advance through retry delays: 1s, 2s (exponential backoff)
+    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(2000);
 
+    await responsePromise;
     expect(attempts).toBe(3);
-  }));
+  });
 
-  it('should return empty on final failure', (done) => {
-    mockApiClient.obterDicasPorEtapa.and.returnValue(
+  it('returns empty response after all retries exhausted', async () => {
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 500 }))
     );
 
-    service.obterDicasPorEtapa('taxas').subscribe(response => {
-      expect(response.dicas).toEqual([]);
-      done();
+    const responsePromise = new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(response => {
+        expect(response.dicas).toEqual([]);
+        expect(response.temMaisDicas).toBe(false);
+        resolve();
+      });
+    });
+
+    // Advance through all retry delays
+    vi.advanceTimersByTime(10000);
+    await responsePromise;
+  });
+
+  it('submits feedback successfully', async () => {
+    mockApiClient.registrarFeedback.mockReturnValue(of(undefined));
+
+    await new Promise<void>((resolve) => {
+      service.registrarFeedback('test-1', true, { etapa: 5 }).subscribe(() => {
+        expect(mockApiClient.registrarFeedback).toHaveBeenCalledWith({
+          dicaId: 'test-1',
+          util: true,
+          contexto: { etapa: 5, tipoFundo: undefined, campoAtivo: undefined }
+        });
+        resolve();
+      });
     });
   });
 
-  it('should submit feedback without failing on error', (done) => {
-    mockApiClient.registrarFeedback.and.returnValue(
+  it('handles feedback submission failure gracefully without throwing', async () => {
+    mockApiClient.registrarFeedback.mockReturnValue(
       throwError(() => new Error('Network error'))
     );
 
-    service.registrarFeedback('test-1', true).subscribe({
-      next: () => done(),
-      error: () => fail('Should not error')
+    let completed = false;
+    let errored = false;
+
+    await new Promise<void>((resolve) => {
+      service.registrarFeedback('test-1', true).subscribe({
+        next: () => { completed = true; },
+        error: () => { errored = true; },
+        complete: () => { resolve(); }
+      });
+    });
+
+    expect(completed).toBe(true);
+    expect(errored).toBe(false);
+  });
+
+  it('clears cache when limparCache called', async () => {
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(of({ dicas: [], temMaisDicas: false }));
+
+    await new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('taxas').subscribe(() => {
+        service.limparCache();
+        service.obterDicasPorEtapa('taxas').subscribe(() => {
+          expect(mockApiClient.obterDicasPorEtapa).toHaveBeenCalledTimes(2);
+          resolve();
+        });
+      });
+    });
+  });
+
+  it('maps fonte data correctly from API response', async () => {
+    const apiResponse: DicasResponse = {
+      dicas: [{
+        id: 'test-1',
+        tipo: 'referencia',
+        titulo: 'Test',
+        conteudo: 'Content',
+        relevancia: 0.9,
+        camposRelacionados: [],
+        fonte: {
+          documento: 'CVM 175',
+          secao: 'Art. 8',
+          dataAtualizacao: '2026-01-01'
+        }
+      }],
+      temMaisDicas: false
+    };
+
+    mockApiClient.obterDicasPorEtapa.mockReturnValue(of(apiResponse));
+
+    await new Promise<void>((resolve) => {
+      service.obterDicasPorEtapa('classificacao').subscribe(response => {
+        expect(response.dicas[0].fonte).toEqual({
+          documento: 'CVM 175',
+          secao: 'Art. 8',
+          dataAtualizacao: '2026-01-01'
+        });
+        resolve();
+      });
     });
   });
 });

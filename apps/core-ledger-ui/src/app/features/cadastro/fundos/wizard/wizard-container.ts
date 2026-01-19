@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal, isDevMode, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, OnInit, signal, isDevMode, computed, effect } from '@angular/core';
 import { KeyValuePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DirtyComponent } from './guards/unsaved-changes.guard';
 import { WizardStore } from './wizard-store';
 import { WIZARD_STEPS, WizardStepId } from './models/wizard.model';
@@ -24,6 +25,9 @@ import { DocumentosStep } from './steps/documentos-step/documentos-step';
 import { RevisaoStep } from './steps/revisao-step/revisao-step';
 import { PageHeader } from '../../../../layout/page-header/page-header';
 import { ToastService } from '../../../../services/toast-service';
+import { AssistenteDicasPanelComponent } from './components/assistente-dicas-panel/assistente-dicas-panel';
+import { AssistenteService } from './services/assistente.service';
+import { AssistentePanelState, AssistentePanelError, Dica } from './models/assistente.model';
 
 @Component({
   selector: 'app-wizard-container',
@@ -46,6 +50,7 @@ import { ToastService } from '../../../../services/toast-service';
     VinculosStep,
     DocumentosStep,
     RevisaoStep,
+    AssistenteDicasPanelComponent,
   ],
   providers: [WizardStore], // Store com escopo do componente
   templateUrl: './wizard-container.html',
@@ -57,6 +62,8 @@ export class WizardContainer implements DirtyComponent, OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly persistenceService = inject(WizardPersistenceService);
+  private readonly assistenteService = inject(AssistenteService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // Wizard Store
   readonly store = inject(WizardStore);
@@ -67,6 +74,11 @@ export class WizardContainer implements DirtyComponent, OnInit {
   // Recovery state
   readonly showRecoveryBanner = signal(false);
   readonly recoveryDraft = signal<WizardDraft | null>(null);
+
+  // Assistente de Dicas state
+  readonly assistenteState = signal<AssistentePanelState>('loading');
+  readonly dicas = signal<Dica[]>([]);
+  readonly assistenteError = signal<AssistentePanelError | null>(null);
 
   /**
    * Prevents accidental browser close/refresh when there are unsaved changes.
@@ -166,6 +178,53 @@ export class WizardContainer implements DirtyComponent, OnInit {
    */
   isDirty(): boolean {
     return this.store.isDirty() && !this.store.isSubmitting();
+  }
+
+  /**
+   * Constructor: Sets up the effect to load tips when the wizard step changes.
+   */
+  constructor() {
+    effect(() => {
+      const stepConfig = this.currentStepConfig();
+      if (stepConfig) {
+        this.loadDicasForStep(stepConfig.key);
+      }
+    });
+  }
+
+  /**
+   * Load tips for the given wizard step.
+   */
+  private loadDicasForStep(stepKey: string): void {
+    this.assistenteState.set('loading');
+    this.assistenteError.set(null);
+
+    this.assistenteService.obterDicasPorEtapa(stepKey)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.dicas.set(response.dicas);
+          this.assistenteState.set(response.dicas.length > 0 ? 'success' : 'empty');
+        },
+        error: (err) => {
+          console.error('Error loading assistente tips:', err);
+          this.assistenteError.set({
+            message: 'Não foi possível carregar as dicas.',
+            canRetry: true,
+          });
+          this.assistenteState.set('error');
+        },
+      });
+  }
+
+  /**
+   * Retry loading tips for the current step.
+   */
+  onRetryLoadDicas(): void {
+    const stepConfig = this.currentStepConfig();
+    if (stepConfig) {
+      this.loadDicasForStep(stepConfig.key);
+    }
   }
 
   /**

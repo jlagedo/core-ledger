@@ -237,32 +237,117 @@ export class AssistenteDicasPanelComponent {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. Test behavior visible to users through DOM interactions and rendered output verification.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AssistenteDicasPanelComponent } from './assistente-dicas-panel.component';
+
 describe('AssistenteDicasPanelComponent - States', () => {
-  it('should show loading skeleton when state is loading', () => {
-    // Set state to 'loading', verify skeleton is visible
+  let fixture: ComponentFixture<AssistenteDicasPanelComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AssistenteDicasPanelComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AssistenteDicasPanelComponent);
   });
 
-  it('should show empty message when state is empty', () => {
-    // Set state to 'empty', verify message is visible
+  it('displays loading skeleton with animation when state is loading', () => {
+    fixture.componentRef.setInput('state', 'loading');
+    fixture.detectChanges();
+
+    const skeleton = fixture.nativeElement.querySelector('.assistente-panel__skeleton');
+    const loadingText = fixture.nativeElement.querySelector('.assistente-panel__loading-text');
+    const skeletonCards = fixture.nativeElement.querySelectorAll('.skeleton-card');
+
+    expect(skeleton).toBeTruthy();
+    expect(loadingText.textContent).toContain('Buscando dicas...');
+    expect(skeletonCards.length).toBeGreaterThan(0);
   });
 
-  it('should show error message and retry button', () => {
-    // Set state to 'error', verify error UI
+  it('displays empty state message with icon when no tips available', () => {
+    fixture.componentRef.setInput('state', 'empty');
+    fixture.detectChanges();
+
+    const emptyContainer = fixture.nativeElement.querySelector('.assistente-panel__empty');
+    const icon = emptyContainer.querySelector('i.bi-inbox');
+    const message = emptyContainer.querySelector('p');
+
+    expect(emptyContainer).toBeTruthy();
+    expect(icon).toBeTruthy();
+    expect(message.textContent).toContain('Nenhuma dica adicional para este contexto');
   });
 
-  it('should emit retryRequested when retry clicked', () => {
-    // Click retry, verify event emission
+  it('displays error message with retry button when fetch fails', () => {
+    fixture.componentRef.setInput('state', 'error');
+    fixture.componentRef.setInput('error', { message: 'Erro ao carregar dicas.', canRetry: true });
+    fixture.detectChanges();
+
+    const errorContainer = fixture.nativeElement.querySelector('.assistente-panel__error');
+    const icon = errorContainer.querySelector('i.bi-exclamation-triangle');
+    const message = errorContainer.querySelector('p');
+    const retryBtn = errorContainer.querySelector('button');
+
+    expect(errorContainer).toBeTruthy();
+    expect(icon).toBeTruthy();
+    expect(message.textContent).toContain('Erro ao carregar dicas.');
+    expect(retryBtn).toBeTruthy();
+    expect(retryBtn.textContent).toContain('Tentar novamente');
   });
 
-  it('should hide retry button when canRetry is false', () => {
-    // Set error with canRetry: false, verify no button
+  it('displays custom error message from error input', () => {
+    fixture.componentRef.setInput('state', 'error');
+    fixture.componentRef.setInput('error', { message: 'Falha na conexão', canRetry: true });
+    fixture.detectChanges();
+
+    const message = fixture.nativeElement.querySelector('.assistente-panel__error p');
+    expect(message.textContent).toContain('Falha na conexão');
   });
 
-  it('should show ng-content when state is success', () => {
-    // Set state to 'success', verify content projection
+  it('emits retryRequested event when retry button clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.retryRequested, 'emit');
+    fixture.componentRef.setInput('state', 'error');
+    fixture.componentRef.setInput('error', { message: 'Error', canRetry: true });
+    fixture.detectChanges();
+
+    const retryBtn = fixture.nativeElement.querySelector('.assistente-panel__error button');
+    retryBtn.click();
+
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('hides retry button when error canRetry is false', () => {
+    fixture.componentRef.setInput('state', 'error');
+    fixture.componentRef.setInput('error', { message: 'Permanent error', canRetry: false });
+    fixture.detectChanges();
+
+    const retryBtn = fixture.nativeElement.querySelector('.assistente-panel__error button');
+    expect(retryBtn).toBeNull();
+  });
+
+  it('displays projected content when state is success', () => {
+    fixture.componentRef.setInput('state', 'success');
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.assistente-panel__content');
+    expect(content).toBeTruthy();
+  });
+
+  it('hides content area when panel is collapsed regardless of state', () => {
+    fixture.componentRef.setInput('state', 'success');
+    fixture.detectChanges();
+
+    const toggleBtn = fixture.nativeElement.querySelector('.assistente-panel__toggle');
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.assistente-panel__content');
+    expect(content).toBeNull();
   });
 });
 ```

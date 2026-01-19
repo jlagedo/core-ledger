@@ -277,6 +277,41 @@
           </ul>
         </div>
       </div>
+
+      <!-- Assistente Tips Panel -->
+      <app-assistente-dicas-panel
+        [titulo]="'Dicas para ' + currentStepConfig()?.label"
+        [state]="assistenteState()"
+        [error]="assistenteError()"
+        (retryRequested)="onRetryLoadDicas()">
+
+        @for (dica of dicas(); track dica.id) {
+          <article class="dica-card-placeholder" [class]="'dica-card-placeholder--' + dica.tipo">
+            <header class="dica-card-placeholder__header">
+              <span class="dica-card-placeholder__type font-monospace">
+                @switch (dica.tipo) {
+                  @case ('referencia') { <i class="bi bi-book"></i> REF }
+                  @case ('sugestao') { <i class="bi bi-lightbulb"></i> SUG }
+                  @case ('alerta') { <i class="bi bi-exclamation-triangle"></i> ALT }
+                  @case ('informacao') { <i class="bi bi-info-circle"></i> INF }
+                }
+              </span>
+            </header>
+            <div class="dica-card-placeholder__body">
+              <h4 class="dica-card-placeholder__title">{{ dica.titulo }}</h4>
+              <p class="dica-card-placeholder__content">{{ dica.conteudo }}</p>
+            </div>
+            @if (dica.fonte) {
+              <footer class="dica-card-placeholder__footer">
+                <small>
+                  <i class="bi bi-journal-text"></i>
+                  {{ dica.fonte.documento }}
+                </small>
+              </footer>
+            }
+          </article>
+        }
+      </app-assistente-dicas-panel>
     </aside>
   </div>
 

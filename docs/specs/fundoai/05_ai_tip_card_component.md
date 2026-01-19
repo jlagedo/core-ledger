@@ -305,11 +305,16 @@ export class DicaCardComponent {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. Test behavior visible to users through DOM interactions and rendered output verification.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DicaCardComponent } from './dica-card.component';
+import { Dica } from '../../services/assistente.types';
+
 describe('DicaCardComponent', () => {
-  let component: DicaCardComponent;
   let fixture: ComponentFixture<DicaCardComponent>;
 
   const mockDica: Dica = {
@@ -332,62 +337,135 @@ describe('DicaCardComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DicaCardComponent);
-    component = fixture.componentInstance;
   });
 
-  it('should create', () => {
+  it('displays tip title in card header', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
 
-  it('should display title', () => {
-    fixture.componentRef.setInput('dica', mockDica);
-    fixture.detectChanges();
     const title = fixture.nativeElement.querySelector('.dica-card__title');
     expect(title.textContent).toContain('Test Tip');
   });
 
-  it('should render markdown bold', () => {
+  it('renders markdown bold text as HTML strong element', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
+
     const content = fixture.nativeElement.querySelector('.dica-card__content');
     expect(content.innerHTML).toContain('<strong>bold</strong>');
   });
 
-  it('should display source when available', () => {
+  it('renders markdown italic text as HTML em element', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
-    const source = fixture.nativeElement.querySelector('.dica-card__source');
-    expect(source.textContent).toContain('Test Document');
+
+    const content = fixture.nativeElement.querySelector('.dica-card__content');
+    expect(content.innerHTML).toContain('<em>italic</em>');
   });
 
-  it('should hide source when not available', () => {
+  it('displays source document name in footer when fonte provided', () => {
+    fixture.componentRef.setInput('dica', mockDica);
+    fixture.detectChanges();
+
+    const source = fixture.nativeElement.querySelector('.dica-card__source');
+    expect(source.textContent).toContain('Test Document');
+    expect(source.textContent).toContain('Section 1');
+  });
+
+  it('displays update date when fonte includes dataAtualizacao', () => {
+    fixture.componentRef.setInput('dica', mockDica);
+    fixture.detectChanges();
+
+    const date = fixture.nativeElement.querySelector('.dica-card__date');
+    expect(date.textContent).toContain('2026-01-01');
+  });
+
+  it('hides source section when fonte not available', () => {
     const dicaWithoutSource = { ...mockDica, fonte: undefined };
     fixture.componentRef.setInput('dica', dicaWithoutSource);
     fixture.detectChanges();
-    const source = fixture.nativeElement.querySelector('.dica-card__source');
-    expect(source).toBeNull();
+
+    const footer = fixture.nativeElement.querySelector('.dica-card__footer');
+    expect(footer).toBeNull();
   });
 
-  it('should show related fields', () => {
+  it('displays related field tags when camposRelacionados has items', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
+
     const tags = fixture.nativeElement.querySelectorAll('.dica-card__field-tag');
     expect(tags.length).toBe(2);
+    expect(tags[0].textContent).toContain('campo1');
+    expect(tags[1].textContent).toContain('campo2');
   });
 
-  it('should apply correct type class', () => {
+  it('hides related fields section when camposRelacionados is empty', () => {
+    const dicaNoFields = { ...mockDica, camposRelacionados: [] };
+    fixture.componentRef.setInput('dica', dicaNoFields);
+    fixture.detectChanges();
+
+    const relatedSection = fixture.nativeElement.querySelector('.dica-card__related-fields');
+    expect(relatedSection).toBeNull();
+  });
+
+  it('applies sugestao type styling with green border', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
+
     const card = fixture.nativeElement.querySelector('.dica-card');
     expect(card.classList.contains('dica-card--sugestao')).toBe(true);
   });
 
-  it('should show correct icon for type', () => {
+  it('displays lightbulb icon for sugestao type', () => {
     fixture.componentRef.setInput('dica', mockDica);
     fixture.detectChanges();
-    expect(component.icon()).toBe('bi-lightbulb');
+
+    const icon = fixture.nativeElement.querySelector('.dica-card__type-badge i');
+    expect(icon.classList.contains('bi-lightbulb')).toBe(true);
+  });
+
+  it('applies referencia type styling with info border', () => {
+    const referenciaDica = { ...mockDica, tipo: 'referencia' as const };
+    fixture.componentRef.setInput('dica', referenciaDica);
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('.dica-card');
+    expect(card.classList.contains('dica-card--referencia')).toBe(true);
+  });
+
+  it('displays book icon for referencia type', () => {
+    const referenciaDica = { ...mockDica, tipo: 'referencia' as const };
+    fixture.componentRef.setInput('dica', referenciaDica);
+    fixture.detectChanges();
+
+    const icon = fixture.nativeElement.querySelector('.dica-card__type-badge i');
+    expect(icon.classList.contains('bi-book')).toBe(true);
+  });
+
+  it('applies alerta type styling with warning border', () => {
+    const alertaDica = { ...mockDica, tipo: 'alerta' as const };
+    fixture.componentRef.setInput('dica', alertaDica);
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('.dica-card');
+    expect(card.classList.contains('dica-card--alerta')).toBe(true);
+  });
+
+  it('displays warning icon for alerta type', () => {
+    const alertaDica = { ...mockDica, tipo: 'alerta' as const };
+    fixture.componentRef.setInput('dica', alertaDica);
+    fixture.detectChanges();
+
+    const icon = fixture.nativeElement.querySelector('.dica-card__type-badge i');
+    expect(icon.classList.contains('bi-exclamation-triangle')).toBe(true);
+  });
+
+  it('displays type label badge with correct text', () => {
+    fixture.componentRef.setInput('dica', mockDica);
+    fixture.detectChanges();
+
+    const badge = fixture.nativeElement.querySelector('.dica-card__type-badge');
+    expect(badge.textContent).toContain('Sugestão');
   });
 });
 ```

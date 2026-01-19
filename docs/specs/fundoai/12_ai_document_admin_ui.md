@@ -624,19 +624,324 @@ export class DocumentoUploadModalComponent {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. Test behavior visible to users through DOM interactions and rendered output verification.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { DocumentosListComponent } from './documentos-list.component';
+import { DocumentoUploadModalComponent } from '../../components/documento-upload-modal/documento-upload-modal.component';
+import { DocumentosService } from '../../services/documentos.service';
+
 describe('DocumentosListComponent', () => {
-  it('should load documents on init', () => {});
-  it('should filter by type', () => {});
-  it('should show upload modal', () => {});
+  let fixture: ComponentFixture<DocumentosListComponent>;
+  let mockDocumentosService: {
+    listar: ReturnType<typeof vi.fn>;
+    desativar: ReturnType<typeof vi.fn>;
+  };
+
+  const mockDocumentos = {
+    documentos: [
+      { id: '1', nome: 'CVM 175', tipoDocumento: 'cvm', versao: '1.0', ativo: true, tags: ['regulatório'], dataUpload: '2026-01-01' },
+      { id: '2', nome: 'Manual ANBIMA', tipoDocumento: 'anbima', versao: '2.0', ativo: true, tags: ['manual'], dataUpload: '2026-01-10' }
+    ],
+    total: 2,
+    totalChunks: 150
+  };
+
+  beforeEach(async () => {
+    mockDocumentosService = {
+      listar: vi.fn().mockReturnValue(of(mockDocumentos)),
+      desativar: vi.fn().mockReturnValue(of(undefined))
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DocumentosListComponent],
+      providers: [
+        { provide: DocumentosService, useValue: mockDocumentosService },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(DocumentosListComponent);
+    fixture.detectChanges();
+  });
+
+  it('displays page header with document and chunk counts', () => {
+    const header = fixture.nativeElement.querySelector('.documentos-page__header');
+    expect(header.textContent).toContain('Base de Conhecimento');
+    expect(header.textContent).toContain('2 documentos');
+    expect(header.textContent).toContain('150 chunks');
+  });
+
+  it('displays documents in table rows', () => {
+    const rows = fixture.nativeElement.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('CVM 175');
+    expect(rows[1].textContent).toContain('Manual ANBIMA');
+  });
+
+  it('displays document type badges with correct styling', () => {
+    const badges = fixture.nativeElement.querySelectorAll('tbody .badge');
+    expect(badges[0].textContent).toContain('cvm');
+    expect(badges[0].classList.contains('bg-primary')).toBe(true);
+    expect(badges[1].textContent).toContain('anbima');
+    expect(badges[1].classList.contains('bg-info')).toBe(true);
+  });
+
+  it('displays active/inactive status badges', () => {
+    const statusBadges = fixture.nativeElement.querySelectorAll('tbody .badge.bg-success');
+    expect(statusBadges.length).toBe(2);
+    expect(statusBadges[0].textContent).toContain('Ativo');
+  });
+
+  it('filters documents when type select changed', async () => {
+    const typeSelect = fixture.nativeElement.querySelector('select.form-select');
+    typeSelect.value = 'cvm';
+    typeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockDocumentosService.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoDocumento: 'cvm' })
+    );
+  });
+
+  it('filters documents when search input changed', async () => {
+    const searchInput = fixture.nativeElement.querySelector('input[type="text"]');
+    searchInput.value = 'CVM';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockDocumentosService.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ busca: 'CVM' })
+    );
+  });
+
+  it('shows loading spinner while fetching documents', () => {
+    fixture.componentInstance.loading.set(true);
+    fixture.detectChanges();
+
+    const spinner = fixture.nativeElement.querySelector('.spinner-border');
+    expect(spinner).toBeTruthy();
+  });
+
+  it('shows empty state when no documents found', () => {
+    mockDocumentosService.listar.mockReturnValue(of({ documentos: [], total: 0, totalChunks: 0 }));
+    fixture.componentInstance.carregarDocumentos();
+    fixture.detectChanges();
+
+    const emptyRow = fixture.nativeElement.querySelector('tbody td[colspan]');
+    expect(emptyRow.textContent).toContain('Nenhum documento encontrado');
+  });
+
+  it('opens upload modal when upload button clicked', () => {
+    const uploadBtn = fixture.nativeElement.querySelector('.documentos-page__header .btn-primary');
+    uploadBtn.click();
+    fixture.detectChanges();
+
+    const modal = fixture.nativeElement.querySelector('app-documento-upload-modal');
+    expect(modal).toBeTruthy();
+  });
+
+  it('shows confirmation dialog before deactivating document', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const deactivateBtn = fixture.nativeElement.querySelector('.btn-outline-danger');
+    deactivateBtn.click();
+
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Desativar documento'));
+    confirmSpy.mockRestore();
+  });
+
+  it('calls service to deactivate document when confirmed', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const deactivateBtn = fixture.nativeElement.querySelector('.btn-outline-danger');
+    deactivateBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockDocumentosService.desativar).toHaveBeenCalledWith('1');
+  });
 });
 
 describe('DocumentoUploadModalComponent', () => {
-  it('should accept file via drag-and-drop', () => {});
-  it('should validate required fields', () => {});
-  it('should upload and emit success', () => {});
+  let fixture: ComponentFixture<DocumentoUploadModalComponent>;
+  let mockDocumentosService: {
+    upload: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(async () => {
+    mockDocumentosService = {
+      upload: vi.fn().mockReturnValue(of('doc-id-123'))
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [DocumentoUploadModalComponent],
+      providers: [
+        { provide: DocumentosService, useValue: mockDocumentosService },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(DocumentoUploadModalComponent);
+    fixture.detectChanges();
+  });
+
+  it('displays modal with upload form', () => {
+    const modal = fixture.nativeElement.querySelector('.modal');
+    const title = fixture.nativeElement.querySelector('.modal-title');
+
+    expect(modal).toBeTruthy();
+    expect(title.textContent).toContain('Upload de Documento');
+  });
+
+  it('displays drag-and-drop zone with instructions', () => {
+    const dropZone = fixture.nativeElement.querySelector('.upload-zone');
+    expect(dropZone).toBeTruthy();
+    expect(dropZone.textContent).toContain('Arraste o arquivo');
+    expect(dropZone.textContent).toContain('PDF, DOCX, MD, TXT');
+  });
+
+  it('shows file name after file selected', () => {
+    const file = new File(['content'], 'test-doc.pdf', { type: 'application/pdf' });
+    fixture.componentInstance.arquivo.set(file);
+    fixture.detectChanges();
+
+    const dropZone = fixture.nativeElement.querySelector('.upload-zone');
+    expect(dropZone.textContent).toContain('test-doc.pdf');
+  });
+
+  it('auto-fills document name from filename', () => {
+    const file = new File(['content'], 'CVM-175-Atualizado.pdf', { type: 'application/pdf' });
+    const input = fixture.nativeElement.querySelector('.upload-zone__input');
+
+    // Simulate file selection
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.nome).toBe('CVM-175-Atualizado');
+  });
+
+  it('displays form fields for document metadata', () => {
+    const nameInput = fixture.nativeElement.querySelector('input[type="text"]');
+    const typeSelect = fixture.nativeElement.querySelector('select');
+    const dateInput = fixture.nativeElement.querySelector('input[type="date"]');
+
+    expect(nameInput).toBeTruthy();
+    expect(typeSelect).toBeTruthy();
+    expect(dateInput).toBeTruthy();
+  });
+
+  it('displays fund type checkboxes', () => {
+    const checkboxes = fixture.nativeElement.querySelectorAll('input[type="checkbox"]');
+    const labels = Array.from(checkboxes).map((cb: HTMLInputElement) =>
+      fixture.nativeElement.querySelector(`label[for="${cb.id}"]`)?.textContent
+    );
+
+    expect(labels).toContain('MULTIMERCADO');
+    expect(labels).toContain('RENDA_FIXA');
+  });
+
+  it('shows validation error when submitting without file', () => {
+    const submitBtn = fixture.nativeElement.querySelector('.modal-footer .btn-primary');
+    submitBtn.click();
+    fixture.detectChanges();
+
+    const error = fixture.nativeElement.querySelector('.alert-danger');
+    expect(error.textContent).toContain('obrigatórios');
+  });
+
+  it('disables submit button while uploading', () => {
+    fixture.componentInstance.uploading.set(true);
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector('.modal-footer .btn-primary');
+    expect(submitBtn.disabled).toBe(true);
+  });
+
+  it('shows loading spinner during upload', () => {
+    fixture.componentInstance.uploading.set(true);
+    fixture.detectChanges();
+
+    const spinner = fixture.nativeElement.querySelector('.spinner-border');
+    expect(spinner).toBeTruthy();
+  });
+
+  it('emits close event when cancel button clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.close, 'emit');
+    const cancelBtn = fixture.nativeElement.querySelector('.btn-outline-secondary');
+    cancelBtn.click();
+
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('emits close event when backdrop clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.close, 'emit');
+    const backdrop = fixture.nativeElement.querySelector('.modal-backdrop');
+    backdrop.click();
+
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('emits success event after successful upload', async () => {
+    const successSpy = vi.spyOn(fixture.componentInstance.success, 'emit');
+    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' });
+    fixture.componentInstance.arquivo.set(file);
+    fixture.componentInstance.form.nome = 'Test Document';
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector('.modal-footer .btn-primary');
+    submitBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockDocumentosService.upload).toHaveBeenCalled();
+    expect(successSpy).toHaveBeenCalled();
+  });
+
+  it('displays error message when upload fails', async () => {
+    mockDocumentosService.upload.mockReturnValue(throwError(() => new Error('Upload failed')));
+    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' });
+    fixture.componentInstance.arquivo.set(file);
+    fixture.componentInstance.form.nome = 'Test Document';
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector('.modal-footer .btn-primary');
+    submitBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const error = fixture.nativeElement.querySelector('.alert-danger');
+    expect(error.textContent).toContain('Erro ao fazer upload');
+  });
+
+  it('parses comma-separated tags into array', async () => {
+    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' });
+    fixture.componentInstance.arquivo.set(file);
+    fixture.componentInstance.form.nome = 'Test Document';
+    fixture.componentInstance.form.tags = 'tag1, tag2, tag3';
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector('.modal-footer .btn-primary');
+    submitBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockDocumentosService.upload).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({ tags: ['tag1', 'tag2', 'tag3'] })
+    );
+  });
 });
 ```
 

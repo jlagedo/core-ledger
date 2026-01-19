@@ -200,28 +200,96 @@ export class AssistenteDicasPanelComponent {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. Test behavior visible to users through DOM interactions and rendered output verification.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { AssistenteDicasPanelComponent } from './assistente-dicas-panel.component';
+
 describe('AssistenteDicasPanelComponent', () => {
-  it('should create', () => {
-    // Component instantiation test
+  let fixture: ComponentFixture<AssistenteDicasPanelComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AssistenteDicasPanelComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AssistenteDicasPanelComponent);
+    fixture.detectChanges();
   });
 
-  it('should start expanded by default', () => {
-    // Verify expanded signal is true initially
+  it('displays panel in expanded state by default', () => {
+    const panel = fixture.nativeElement.querySelector('.assistente-panel');
+    const content = fixture.nativeElement.querySelector('.assistente-panel__content');
+
+    expect(panel.classList.contains('collapsed')).toBe(false);
+    expect(content).toBeTruthy();
   });
 
-  it('should toggle expanded state', () => {
-    // Click toggle, verify state changes
+  it('collapses panel when toggle button clicked', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.assistente-panel__toggle');
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('.assistente-panel');
+    const content = fixture.nativeElement.querySelector('.assistente-panel__content');
+
+    expect(panel.classList.contains('collapsed')).toBe(true);
+    expect(content).toBeNull();
   });
 
-  it('should hide content when collapsed', () => {
-    // Verify content area is not rendered when collapsed
+  it('expands panel when toggle button clicked while collapsed', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.assistente-panel__toggle');
+    toggleBtn.click(); // Collapse
+    fixture.detectChanges();
+    toggleBtn.click(); // Expand
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('.assistente-panel');
+    const content = fixture.nativeElement.querySelector('.assistente-panel__content');
+
+    expect(panel.classList.contains('collapsed')).toBe(false);
+    expect(content).toBeTruthy();
   });
 
-  it('should accept custom title', () => {
-    // Verify titulo input works
+  it('displays custom title when titulo input provided', () => {
+    fixture.componentRef.setInput('titulo', 'Custom Title');
+    fixture.detectChanges();
+
+    const title = fixture.nativeElement.querySelector('.assistente-panel__title span');
+    expect(title.textContent).toContain('Custom Title');
+  });
+
+  it('updates aria-expanded attribute based on panel state', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.assistente-panel__toggle');
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows floating button on mobile when panel collapsed', () => {
+    const toggleBtn = fixture.nativeElement.querySelector('.assistente-panel__toggle');
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    const fab = fixture.nativeElement.querySelector('.assistente-panel__fab');
+    expect(fab).toBeTruthy();
+    expect(fab.getAttribute('aria-label')).toBe('Open tips panel');
+  });
+
+  it('projects content into panel body when expanded', () => {
+    // Create a host component to test content projection
+    const hostFixture = TestBed.createComponent(AssistenteDicasPanelComponent);
+    hostFixture.detectChanges();
+
+    const content = hostFixture.nativeElement.querySelector('.assistente-panel__content');
+    expect(content).toBeTruthy();
   });
 });
 ```

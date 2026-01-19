@@ -324,60 +324,184 @@ export class WizardContainerComponent {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. Test behavior visible to users through DOM interactions and rendered output verification.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { DicaCardComponent } from './dica-card.component';
+import { AssistenteDicasPanelComponent } from '../assistente-dicas-panel/assistente-dicas-panel.component';
+import { Dica } from '../../services/assistente.types';
+
 describe('DicaCardComponent - Feedback', () => {
-  it('should emit positive feedback on thumbs up click', () => {
-    spyOn(component.feedbackSubmitted, 'emit');
+  let fixture: ComponentFixture<DicaCardComponent>;
+
+  const mockDica: Dica = {
+    id: 'test-001',
+    tipo: 'sugestao',
+    titulo: 'Test Tip',
+    conteudo: 'Test content',
+    relevancia: 0.9,
+    camposRelacionados: []
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DicaCardComponent]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(DicaCardComponent);
+    fixture.componentRef.setInput('dica', mockDica);
+    fixture.detectChanges();
+  });
+
+  it('displays feedback section with thumbs up and down buttons', () => {
+    const feedbackSection = fixture.nativeElement.querySelector('.dica-card__feedback');
+    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
+    const thumbsDown = fixture.nativeElement.querySelector('[aria-label="Não útil"]');
+
+    expect(feedbackSection).toBeTruthy();
+    expect(feedbackSection.textContent).toContain('Esta dica foi útil?');
+    expect(thumbsUp).toBeTruthy();
+    expect(thumbsDown).toBeTruthy();
+  });
+
+  it('highlights thumbs up button green when clicked', () => {
     const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
     thumbsUp.click();
-    expect(component.feedbackSubmitted.emit).toHaveBeenCalledWith({
+    fixture.detectChanges();
+
+    expect(thumbsUp.classList.contains('dica-card__feedback-btn--positive')).toBe(true);
+    expect(thumbsUp.classList.contains('dica-card__feedback-btn--active')).toBe(true);
+    expect(thumbsUp.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('highlights thumbs down button red when clicked', () => {
+    const thumbsDown = fixture.nativeElement.querySelector('[aria-label="Não útil"]');
+    thumbsDown.click();
+    fixture.detectChanges();
+
+    expect(thumbsDown.classList.contains('dica-card__feedback-btn--negative')).toBe(true);
+    expect(thumbsDown.classList.contains('dica-card__feedback-btn--active')).toBe(true);
+    expect(thumbsDown.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('removes highlight when clicking same button again (toggle off)', () => {
+    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
+    thumbsUp.click(); // Select
+    fixture.detectChanges();
+    thumbsUp.click(); // Deselect
+    fixture.detectChanges();
+
+    expect(thumbsUp.classList.contains('dica-card__feedback-btn--positive')).toBe(false);
+    expect(thumbsUp.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('switches highlight when clicking different button', () => {
+    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
+    const thumbsDown = fixture.nativeElement.querySelector('[aria-label="Não útil"]');
+
+    thumbsUp.click();
+    fixture.detectChanges();
+    thumbsDown.click();
+    fixture.detectChanges();
+
+    expect(thumbsUp.classList.contains('dica-card__feedback-btn--positive')).toBe(false);
+    expect(thumbsDown.classList.contains('dica-card__feedback-btn--negative')).toBe(true);
+  });
+
+  it('emits positive feedback event when thumbs up clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.feedbackSubmitted, 'emit');
+    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
+
+    thumbsUp.click();
+
+    expect(emitSpy).toHaveBeenCalledWith({
       dicaId: mockDica.id,
       feedback: 'positive'
     });
   });
 
-  it('should toggle off feedback when clicking same button', () => {
+  it('emits negative feedback event when thumbs down clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.feedbackSubmitted, 'emit');
+    const thumbsDown = fixture.nativeElement.querySelector('[aria-label="Não útil"]');
+
+    thumbsDown.click();
+
+    expect(emitSpy).toHaveBeenCalledWith({
+      dicaId: mockDica.id,
+      feedback: 'negative'
+    });
+  });
+
+  it('emits null feedback event when toggling off', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.feedbackSubmitted, 'emit');
     const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
+
     thumbsUp.click(); // Select
     thumbsUp.click(); // Deselect
-    expect(component.currentFeedback()).toBeNull();
-  });
 
-  it('should apply active class when feedback given', () => {
-    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
-    thumbsUp.click();
-    fixture.detectChanges();
-    expect(thumbsUp.classList.contains('dica-card__feedback-btn--positive')).toBe(true);
-  });
-
-  it('should switch feedback when clicking other button', () => {
-    const thumbsUp = fixture.nativeElement.querySelector('[aria-label="Útil"]');
-    const thumbsDown = fixture.nativeElement.querySelector('[aria-label="Não útil"]');
-    thumbsUp.click();
-    thumbsDown.click();
-    expect(component.currentFeedback()).toBe('negative');
+    expect(emitSpy).toHaveBeenLastCalledWith({
+      dicaId: mockDica.id,
+      feedback: null
+    });
   });
 });
 
 describe('AssistenteDicasPanelComponent - More Tips', () => {
-  it('should show more tips button when temMaisDicas is true', () => {
-    fixture.componentRef.setInput('temMaisDicas', true);
-    fixture.componentRef.setInput('state', 'success');
-    fixture.detectChanges();
-    const btn = fixture.nativeElement.querySelector('.assistente-panel__more button');
-    expect(btn).toBeTruthy();
+  let fixture: ComponentFixture<AssistenteDicasPanelComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AssistenteDicasPanelComponent]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AssistenteDicasPanelComponent);
   });
 
-  it('should emit maisDicasRequested when button clicked', () => {
-    spyOn(component.maisDicasRequested, 'emit');
+  it('displays more tips button when temMaisDicas is true', () => {
     fixture.componentRef.setInput('temMaisDicas', true);
     fixture.componentRef.setInput('state', 'success');
     fixture.detectChanges();
+
+    const moreSection = fixture.nativeElement.querySelector('.assistente-panel__more');
+    const btn = moreSection.querySelector('button');
+
+    expect(moreSection).toBeTruthy();
+    expect(btn).toBeTruthy();
+    expect(btn.textContent).toContain('Carregar mais dicas');
+  });
+
+  it('hides more tips button when temMaisDicas is false', () => {
+    fixture.componentRef.setInput('temMaisDicas', false);
+    fixture.componentRef.setInput('state', 'success');
+    fixture.detectChanges();
+
+    const moreSection = fixture.nativeElement.querySelector('.assistente-panel__more');
+    expect(moreSection).toBeNull();
+  });
+
+  it('emits maisDicasRequested event when more tips button clicked', () => {
+    const emitSpy = vi.spyOn(fixture.componentInstance.maisDicasRequested, 'emit');
+    fixture.componentRef.setInput('temMaisDicas', true);
+    fixture.componentRef.setInput('state', 'success');
+    fixture.detectChanges();
+
     const btn = fixture.nativeElement.querySelector('.assistente-panel__more button');
     btn.click();
-    expect(component.maisDicasRequested.emit).toHaveBeenCalled();
+
+    expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('hides more tips button when panel is in loading state', () => {
+    fixture.componentRef.setInput('temMaisDicas', true);
+    fixture.componentRef.setInput('state', 'loading');
+    fixture.detectChanges();
+
+    const moreSection = fixture.nativeElement.querySelector('.assistente-panel__more');
+    expect(moreSection).toBeNull();
   });
 });
 ```

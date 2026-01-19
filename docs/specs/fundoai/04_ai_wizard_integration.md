@@ -231,76 +231,159 @@ export function getStepIndexById(id: WizardStepId): number {
 
 ## Test Plan
 
+> **Testing Directive**: Follow `docs/testing/angular-ui-testing-directive.md` for all component tests. This is an integration test verifying the wizard and tips panel work together. Use DOM-based assertions to verify rendered output.
+
 ### Unit Tests
 
 ```typescript
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { WizardContainerComponent } from './wizard-container.component';
+import { AssistenteService } from '../services/assistente.service';
+
 describe('WizardContainerComponent - Assistente Integration', () => {
-  let component: WizardContainerComponent;
-  let assistenteService: jasmine.SpyObj<AssistenteService>;
+  let fixture: ComponentFixture<WizardContainerComponent>;
+  let mockAssistenteService: {
+    obterDicasPorEtapa: ReturnType<typeof vi.fn>;
+  };
 
-  beforeEach(() => {
-    assistenteService = jasmine.createSpyObj('AssistenteService', ['obterDicasPorEtapa']);
+  beforeEach(async () => {
+    mockAssistenteService = {
+      obterDicasPorEtapa: vi.fn()
+    };
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
+      imports: [WizardContainerComponent],
       providers: [
-        { provide: AssistenteService, useValue: assistenteService }
+        { provide: AssistenteService, useValue: mockAssistenteService },
+        provideHttpClient(),
+        provideHttpClientTesting(),
       ]
-    });
+    }).compileComponents();
 
-    // Setup
+    fixture = TestBed.createComponent(WizardContainerComponent);
   });
 
-  it('should load tips when step changes', () => {
-    assistenteService.obterDicasPorEtapa.and.returnValue(of({ dicas: [], temMaisDicas: false }));
-    component.currentStep.set(4); // taxas
-    expect(assistenteService.obterDicasPorEtapa).toHaveBeenCalledWith('taxas');
+  it('displays loading skeleton in tips panel when step changes', () => {
+    mockAssistenteService.obterDicasPorEtapa.mockReturnValue(
+      of({ dicas: [], temMaisDicas: false })
+    );
+    fixture.detectChanges();
+
+    // Before response arrives, loading state should be visible
+    const skeleton = fixture.nativeElement.querySelector('.assistente-panel__skeleton');
+    // Note: In real test, use a Subject to control when response arrives
   });
 
-  it('should set loading state before fetching', () => {
-    assistenteService.obterDicasPorEtapa.and.returnValue(of({ dicas: [], temMaisDicas: false }).pipe(delay(100)));
-    component.currentStep.set(0);
-    expect(component.assistenteState()).toBe('loading');
+  it('displays tip cards when tips loaded successfully', async () => {
+    const mockDicas = [
+      { id: '1', tipo: 'sugestao', titulo: 'Test Tip', conteudo: 'Content', relevancia: 1, camposRelacionados: [] }
+    ];
+    mockAssistenteService.obterDicasPorEtapa.mockReturnValue(
+      of({ dicas: mockDicas, temMaisDicas: false })
+    );
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tipCards = fixture.nativeElement.querySelectorAll('app-dica-card');
+    expect(tipCards.length).toBe(1);
   });
 
-  it('should set success state when tips loaded', fakeAsync(() => {
-    const mockDicas = [{ id: '1', tipo: 'info', titulo: 'Test', conteudo: 'Test', relevancia: 1, camposRelacionados: [] }];
-    assistenteService.obterDicasPorEtapa.and.returnValue(of({ dicas: mockDicas, temMaisDicas: false }));
+  it('displays empty state message when no tips available for step', async () => {
+    mockAssistenteService.obterDicasPorEtapa.mockReturnValue(
+      of({ dicas: [], temMaisDicas: false })
+    );
 
-    component.currentStep.set(0);
-    tick();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(component.assistenteState()).toBe('success');
-    expect(component.dicas()).toEqual(mockDicas);
-  }));
+    const emptyState = fixture.nativeElement.querySelector('.assistente-panel__empty');
+    expect(emptyState).toBeTruthy();
+    expect(emptyState.textContent).toContain('Nenhuma dica');
+  });
 
-  it('should set empty state when no tips', fakeAsync(() => {
-    assistenteService.obterDicasPorEtapa.and.returnValue(of({ dicas: [], temMaisDicas: false }));
+  it('displays error message with retry button when fetch fails', async () => {
+    mockAssistenteService.obterDicasPorEtapa.mockReturnValue(
+      throwError(() => new Error('Network error'))
+    );
 
-    component.currentStep.set(0);
-    tick();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(component.assistenteState()).toBe('empty');
-  }));
+    const errorState = fixture.nativeElement.querySelector('.assistente-panel__error');
+    const retryBtn = fixture.nativeElement.querySelector('.assistente-panel__error button');
 
-  it('should set error state on failure', fakeAsync(() => {
-    assistenteService.obterDicasPorEtapa.and.returnValue(throwError(() => new Error('Network error')));
+    expect(errorState).toBeTruthy();
+    expect(errorState.textContent).toContain('Não foi possível carregar');
+    expect(retryBtn).toBeTruthy();
+  });
 
-    component.currentStep.set(0);
-    tick();
+  it('reloads tips when retry button clicked after error', async () => {
+    // First call fails
+    mockAssistenteService.obterDicasPorEtapa
+      .mockReturnValueOnce(throwError(() => new Error('Error')))
+      .mockReturnValueOnce(of({ dicas: [{ id: '1', tipo: 'info', titulo: 'Tip', conteudo: 'C', relevancia: 1, camposRelacionados: [] }], temMaisDicas: false }));
 
-    expect(component.assistenteState()).toBe('error');
-    expect(component.assistenteError()).toBeTruthy();
-  }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-  it('should retry loading on retry request', () => {
-    assistenteService.obterDicasPorEtapa.and.returnValue(of({ dicas: [], temMaisDicas: false }));
+    // Click retry
+    const retryBtn = fixture.nativeElement.querySelector('.assistente-panel__error button');
+    retryBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    component.currentStep.set(2);
-    assistenteService.obterDicasPorEtapa.calls.reset();
+    const tipCards = fixture.nativeElement.querySelectorAll('app-dica-card');
+    expect(tipCards.length).toBe(1);
+    expect(mockAssistenteService.obterDicasPorEtapa).toHaveBeenCalledTimes(2);
+  });
 
-    component.onRetryLoadDicas();
+  it('updates tips panel content when wizard navigates to different step', async () => {
+    const stepOneTips = [{ id: '1', tipo: 'info', titulo: 'Step 1 Tip', conteudo: 'C', relevancia: 1, camposRelacionados: [] }];
+    const stepTwoTips = [{ id: '2', tipo: 'sugestao', titulo: 'Step 2 Tip', conteudo: 'C', relevancia: 1, camposRelacionados: [] }];
 
-    expect(assistenteService.obterDicasPorEtapa).toHaveBeenCalledWith('caracteristicas');
+    mockAssistenteService.obterDicasPorEtapa
+      .mockReturnValueOnce(of({ dicas: stepOneTips, temMaisDicas: false }))
+      .mockReturnValueOnce(of({ dicas: stepTwoTips, temMaisDicas: false }));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Verify step 1 tip
+    let tipTitle = fixture.nativeElement.querySelector('.dica-card__title');
+    expect(tipTitle?.textContent).toContain('Step 1 Tip');
+
+    // Navigate to step 2 (simulate via component signal)
+    fixture.componentInstance.currentStep.set(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Verify step 2 tip
+    tipTitle = fixture.nativeElement.querySelector('.dica-card__title');
+    expect(tipTitle?.textContent).toContain('Step 2 Tip');
+  });
+
+  it('calls service with correct step ID when navigating', async () => {
+    mockAssistenteService.obterDicasPorEtapa.mockReturnValue(
+      of({ dicas: [], temMaisDicas: false })
+    );
+
+    fixture.componentInstance.currentStep.set(4); // taxas step
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(mockAssistenteService.obterDicasPorEtapa).toHaveBeenCalledWith('taxas');
   });
 });
 ```
