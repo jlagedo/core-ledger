@@ -1,15 +1,16 @@
-# Slice 09: API Client Integration
+# Slice 09: API Client Integration (Offcanvas Edition)
 
 ## Objective
 
-Connect the Angular frontend to the backend API using the generated NSwag client, replacing the static frontend service with real API calls.
+Connect the Angular frontend to the backend API using the generated NSwag client, replacing the static frontend service with real API calls. This slice integrates with the new lightbulb trigger + offcanvas architecture.
 
 ## Scope
 
 - Generate API client for Assistente endpoints
-- Update AssistenteService to use API client
+- Update `AssistenteService` to use API client
 - Handle API errors gracefully
 - Implement retry logic with exponential backoff
+- Integrate with `WizardContainer` for lightbulb state and offcanvas data
 
 ## Implementation
 
@@ -19,7 +20,8 @@ Connect the Angular frontend to the backend API using the generated NSwag client
 
 ### Prerequisites
 
-After implementing Slice 08, run:
+After implementing Slice 08 (Backend Controller), run:
+
 ```bash
 nx serve core-ledger-api    # Start API
 npm run api:export-spec     # Export OpenAPI spec
@@ -44,15 +46,19 @@ export class AssistenteClient {
 ### Updated AssistenteService
 
 ```typescript
-// assistente.service.ts (updated)
+// assistente.service.ts
 import { Injectable, inject } from '@angular/core';
 import { Observable, of, timer, throwError } from 'rxjs';
-import { catchError, map, retry, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { catchError, map, retry, shareReplay, tap } from 'rxjs/operators';
 import { AssistenteClient, DicasRequest, DicasResponse } from '@core-ledger/api-client';
-import { Dica, DicasResponse as LocalDicasResponse, WizardStepId } from './assistente.types';
+import {
+  Dica,
+  DicasResponse as LocalDicasResponse,
+  WizardStepId,
+} from '../models/assistente.model';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AssistenteService {
   private readonly apiClient = inject(AssistenteClient);
@@ -62,18 +68,19 @@ export class AssistenteService {
 
   // Step ID to API etapa number mapping
   private readonly stepIdToEtapa: Record<WizardStepId, number> = {
-    'identificacao': 1,
-    'classificacao': 2,
-    'caracteristicas': 3,
+    identificacao: 1,
+    classificacao: 2,
+    caracteristicas: 3,
     'parametros-cota': 4,
-    'taxas': 5,
-    'prazos': 6,
-    'classes': 7,
-    'revisao': 8
+    taxas: 5,
+    prazos: 6,
+    classes: 7,
+    revisao: 8,
   };
 
   /**
-   * Get tips for a specific wizard step
+   * Get tips for a specific wizard step.
+   * Used by the lightbulb trigger to determine tip count and state.
    */
   obterDicasPorEtapa(etapa: WizardStepId): Observable<LocalDicasResponse> {
     const etapaNum = this.stepIdToEtapa[etapa];
@@ -85,18 +92,18 @@ export class AssistenteService {
     }
 
     const request$ = this.apiClient.obterDicasPorEtapa(etapaNum).pipe(
-      map(response => this.mapApiResponse(response)),
+      map((response) => this.mapApiResponse(response)),
       retry({
         count: 3,
         delay: (error, retryCount) => {
           // Exponential backoff: 1s, 2s, 4s
           const delayMs = Math.pow(2, retryCount - 1) * 1000;
-          console.warn(`Retry ${retryCount} for tips, waiting ${delayMs}ms`);
+          console.warn(`[Assistente] Retry ${retryCount} for tips, waiting ${delayMs}ms`);
           return timer(delayMs);
-        }
+        },
       }),
-      catchError(error => {
-        console.error('Failed to fetch tips after retries:', error);
+      catchError((error) => {
+        console.error('[Assistente] Failed to fetch tips after retries:', error);
         // Return empty response on failure
         return of({ dicas: [], temMaisDicas: false });
       }),
@@ -112,7 +119,8 @@ export class AssistenteService {
   }
 
   /**
-   * Get contextual tips based on form state
+   * Get contextual tips based on form state.
+   * Called when user opens offcanvas for more specific tips.
    */
   obterDicasContextuais(
     etapa: WizardStepId,
@@ -130,49 +138,58 @@ export class AssistenteService {
       classificacaoCvm: contexto.classificacaoCvm,
       publicoAlvo: contexto.publicoAlvo,
       contextoFormulario: contexto.contextoFormulario,
-      campoAtivo: contexto.campoAtivo
+      campoAtivo: contexto.campoAtivo,
     };
 
     return this.apiClient.obterDicas(request).pipe(
-      map(response => this.mapApiResponse(response)),
+      map((response) => this.mapApiResponse(response)),
       retry({
         count: 2,
-        delay: 1000
+        delay: 1000,
       }),
-      catchError(error => {
-        console.error('Failed to fetch contextual tips:', error);
+      catchError((error) => {
+        console.error('[Assistente] Failed to fetch contextual tips:', error);
         return of({ dicas: [], temMaisDicas: false });
       })
     );
   }
 
   /**
-   * Submit feedback for a tip
+   * Submit feedback for a tip.
+   * Called when user clicks thumbs up/down in offcanvas.
    */
-  registrarFeedback(dicaId: string, util: boolean, contexto?: {
-    etapa?: number;
-    tipoFundo?: string;
-    campoAtivo?: string;
-  }): Observable<void> {
-    return this.apiClient.registrarFeedback({
-      dicaId,
-      util,
-      contexto: contexto ? {
-        etapa: contexto.etapa,
-        tipoFundo: contexto.tipoFundo,
-        campoAtivo: contexto.campoAtivo
-      } : undefined
-    }).pipe(
-      catchError(error => {
-        // Log but don't fail - feedback is not critical
-        console.warn('Failed to submit feedback:', error);
-        return of(undefined);
+  registrarFeedback(
+    dicaId: string,
+    util: boolean,
+    contexto?: {
+      etapa?: number;
+      tipoFundo?: string;
+      campoAtivo?: string;
+    }
+  ): Observable<void> {
+    return this.apiClient
+      .registrarFeedback({
+        dicaId,
+        util,
+        contexto: contexto
+          ? {
+              etapa: contexto.etapa,
+              tipoFundo: contexto.tipoFundo,
+              campoAtivo: contexto.campoAtivo,
+            }
+          : undefined,
       })
-    );
+      .pipe(
+        catchError((error) => {
+          // Log but don't fail - feedback is not critical
+          console.warn('[Assistente] Failed to submit feedback:', error);
+          return of(undefined);
+        })
+      );
   }
 
   /**
-   * Clear the tips cache
+   * Clear the tips cache (e.g., when form data changes significantly)
    */
   limparCache(): void {
     this.cache.clear();
@@ -183,75 +200,203 @@ export class AssistenteService {
    */
   private mapApiResponse(response: DicasResponse): LocalDicasResponse {
     return {
-      dicas: response.dicas.map(d => ({
+      dicas: response.dicas.map((d) => ({
         id: d.id,
         tipo: d.tipo as Dica['tipo'],
         titulo: d.titulo,
         conteudo: d.conteudo,
-        fonte: d.fonte ? {
-          documento: d.fonte.documento,
-          secao: d.fonte.secao,
-          dataAtualizacao: d.fonte.dataAtualizacao || ''
-        } : undefined,
+        fonte: d.fonte
+          ? {
+              documento: d.fonte.documento,
+              secao: d.fonte.secao,
+              dataAtualizacao: d.fonte.dataAtualizacao || '',
+            }
+          : undefined,
         relevancia: d.relevancia,
-        camposRelacionados: d.camposRelacionados
+        camposRelacionados: d.camposRelacionados,
       })),
-      temMaisDicas: response.temMaisDicas
+      temMaisDicas: response.temMaisDicas,
     };
   }
 }
 ```
 
-### Updated Wizard Container
+### Updated WizardContainer (Offcanvas + Lightbulb Integration)
 
 ```typescript
-// wizard-container.component.ts (updated)
+// wizard-container.ts (updated for offcanvas architecture)
+import { Component, inject, signal, effect, computed } from '@angular/core';
+import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { AssistenteService } from './services/assistente.service';
+import { AssistenteLightbulbTrigger } from './components/assistente-lightbulb-trigger/assistente-lightbulb-trigger';
+import { AssistenteDicasOffcanvas } from './components/assistente-dicas-offcanvas/assistente-dicas-offcanvas';
+import { DicaFeedbackEvent } from './components/dica-card/dica-card';
+import {
+  Dica,
+  AssistentePanelState,
+  AssistentePanelError,
+  WizardStepId,
+} from './models/assistente.model';
+
+@Component({
+  selector: 'app-wizard-container',
+  standalone: true,
+  imports: [
+    AssistenteLightbulbTrigger,
+    // ... other imports
+  ],
+  templateUrl: './wizard-container.html',
+  styleUrl: './wizard-container.scss',
+})
 export class WizardContainerComponent {
   private readonly assistenteService = inject(AssistenteService);
+  private readonly offcanvasService = inject(NgbOffcanvas);
 
-  // ... existing code ...
+  // State for lightbulb trigger
+  readonly assistenteState = signal<AssistentePanelState>('loading');
+  readonly dicas = signal<Dica[]>([]);
+  readonly assistenteError = signal<AssistentePanelError | null>(null);
 
-  private loadDicasForStep(stepId: WizardStepId): void {
-    this.assistenteState.set('loading');
-    this.assistenteError.set(null);
+  // Computed for lightbulb display
+  readonly tipCount = computed(() => this.dicas().length);
+  readonly hasTips = computed(() =>
+    this.assistenteState() === 'success' && this.tipCount() > 0
+  );
 
-    // Use the API-backed service
-    this.assistenteService.obterDicasPorEtapa(stepId).subscribe({
-      next: (response) => {
-        this.dicas.set(response.dicas);
-        this.temMaisDicas.set(response.temMaisDicas);
-        this.assistenteState.set(response.dicas.length > 0 ? 'success' : 'empty');
-      },
-      error: (err) => {
-        console.error('Error loading tips:', err);
-        this.assistenteError.set({
-          message: 'Não foi possível carregar as dicas.',
-          canRetry: true
-        });
-        this.assistenteState.set('error');
+  constructor() {
+    // Load tips when step changes
+    effect(() => {
+      const stepConfig = this.currentStepConfig();
+      if (stepConfig) {
+        this.loadDicasForStep(stepConfig.key as WizardStepId);
       }
     });
   }
 
-  onDicaFeedback(event: DicaFeedbackEvent): void {
-    if (event.feedback) {
-      this.assistenteService.registrarFeedback(
-        event.dicaId,
-        event.feedback === 'positive',
-        {
-          etapa: this.currentStep() + 1,
-          campoAtivo: this.campoAtivo()
-        }
-      ).subscribe();
+  /**
+   * Load tips for current step (updates lightbulb state)
+   */
+  private loadDicasForStep(stepId: WizardStepId): void {
+    this.assistenteState.set('loading');
+    this.assistenteError.set(null);
+
+    this.assistenteService.obterDicasPorEtapa(stepId).subscribe({
+      next: (response) => {
+        this.dicas.set(response.dicas);
+        this.assistenteState.set(response.dicas.length > 0 ? 'success' : 'empty');
+      },
+      error: (err) => {
+        console.error('[Wizard] Error loading tips:', err);
+        this.assistenteError.set({
+          message: 'Não foi possível carregar as dicas.',
+          canRetry: true,
+        });
+        this.assistenteState.set('error');
+      },
+    });
+  }
+
+  /**
+   * Open offcanvas panel with tips
+   * Called when user clicks the lightbulb
+   */
+  openAssistenteOffcanvas(): void {
+    const ref = this.offcanvasService.open(AssistenteDicasOffcanvas, {
+      position: 'end',
+      panelClass: 'assistente-offcanvas',
+      ariaLabelledBy: 'offcanvas-assistente-title',
+    });
+
+    // Pass current state to offcanvas
+    const instance = ref.componentInstance;
+    instance.titulo = 'Dicas para ' + this.currentStepConfig()?.label;
+    instance.state = this.assistenteState();
+    instance.dicas = this.dicas();
+    instance.error = this.assistenteError();
+
+    // Handle retry requests
+    instance.retryRequested.subscribe(() => {
+      this.onRetryLoadDicas();
+      // Update offcanvas state after retry
+      instance.state = this.assistenteState();
+      instance.dicas = this.dicas();
+      instance.error = this.assistenteError();
+    });
+
+    // Handle feedback submissions
+    instance.feedbackSubmitted.subscribe((event: DicaFeedbackEvent) => {
+      this.onDicaFeedback(event);
+    });
+  }
+
+  /**
+   * Retry loading tips
+   */
+  onRetryLoadDicas(): void {
+    const stepConfig = this.currentStepConfig();
+    if (stepConfig) {
+      this.assistenteService.limparCache();
+      this.loadDicasForStep(stepConfig.key as WizardStepId);
     }
   }
+
+  /**
+   * Handle feedback from offcanvas
+   */
+  onDicaFeedback(event: DicaFeedbackEvent): void {
+    if (event.feedback) {
+      const stepConfig = this.currentStepConfig();
+      this.assistenteService
+        .registrarFeedback(event.dicaId, event.feedback === 'positive', {
+          etapa: stepConfig ? this.stepIdToEtapa[stepConfig.key as WizardStepId] : undefined,
+          campoAtivo: this.campoAtivo(),
+        })
+        .subscribe();
+    }
+  }
+
+  // Step ID mapping (duplicated from service for local use)
+  private readonly stepIdToEtapa: Record<WizardStepId, number> = {
+    identificacao: 1,
+    classificacao: 2,
+    caracteristicas: 3,
+    'parametros-cota': 4,
+    taxas: 5,
+    prazos: 6,
+    classes: 7,
+    revisao: 8,
+  };
 }
+```
+
+### Updated Wizard Template (Header with Lightbulb)
+
+```html
+<!-- wizard-container.html (header section) -->
+<div class="wizard-card__header">
+  <div class="wizard-card__header-content">
+    <div class="wizard-card__step-indicator font-monospace">
+      {{ currentStep().toString().padStart(2, '0') }}
+    </div>
+    <div class="wizard-card__header-text">
+      <h2 class="wizard-card__title">{{ currentStepConfig()?.label }}</h2>
+      <p class="wizard-card__subtitle">{{ currentStepConfig()?.descricao }}</p>
+    </div>
+  </div>
+
+  <!-- Lightbulb Trigger (replaces step icon) -->
+  <app-assistente-lightbulb-trigger
+    [state]="assistenteState()"
+    [tipCount]="tipCount()"
+    (triggerClick)="openAssistenteOffcanvas()"
+  />
+</div>
 ```
 
 ### Error Handling Types
 
 ```typescript
-// assistente.types.ts (additions)
+// assistente.model.ts (additions)
 export interface AssistenteApiError {
   status: number;
   message: string;
@@ -284,17 +429,22 @@ Ensure the Angular proxy forwards API requests:
 ## Acceptance Criteria
 
 - [ ] API client generated with NSwag
-- [ ] AssistenteService updated to use API client
+- [ ] `AssistenteService` updated to use API client
 - [ ] Service maps API response to local types
-- [ ] Retry logic with exponential backoff implemented
-- [ ] Cache implemented for repeated requests
+- [ ] Retry logic with exponential backoff (1s, 2s, 4s)
+- [ ] Cache implemented with 5-minute expiry
 - [ ] Error handling returns empty response gracefully
 - [ ] Feedback submission doesn't fail user flow on error
+- [ ] Lightbulb trigger reflects API state:
+  - Loading: dim/unlit
+  - Success with tips: lit with glow + badge
+  - Empty/Error: dim/unlit
+- [ ] Offcanvas receives data from API
 - [ ] Proxy configuration working for development
 
 ## Test Plan
 
-> **Testing Directive**: This slice tests a service with API integration. Per `docs/testing/angular-ui-testing-directive.md`, service unit tests are acceptable to test directly since they have no user-visible output. Use Vitest patterns (`vi.useFakeTimers()`, `vi.fn()`) for async operations and mocking.
+> **Testing Directive**: This slice tests a service with API integration. Per `docs/testing/angular-ui-testing-directive.md`, service unit tests are acceptable since they have no user-visible output. Use Vitest patterns (`vi.useFakeTimers()`, `vi.fn()`) for async operations and mocking.
 
 ### Unit Tests
 
@@ -320,14 +470,14 @@ describe('AssistenteService - API Integration', () => {
     mockApiClient = {
       obterDicasPorEtapa: vi.fn(),
       obterDicas: vi.fn(),
-      registrarFeedback: vi.fn()
+      registrarFeedback: vi.fn(),
     };
 
     TestBed.configureTestingModule({
       providers: [
         AssistenteService,
-        { provide: AssistenteClient, useValue: mockApiClient }
-      ]
+        { provide: AssistenteClient, useValue: mockApiClient },
+      ],
     });
 
     service = TestBed.inject(AssistenteService);
@@ -339,21 +489,23 @@ describe('AssistenteService - API Integration', () => {
 
   it('calls API and maps response to local format', async () => {
     const apiResponse: DicasResponse = {
-      dicas: [{
-        id: 'test-1',
-        tipo: 'sugestao',
-        titulo: 'Test',
-        conteudo: 'Content',
-        relevancia: 0.9,
-        camposRelacionados: ['campo1']
-      }],
-      temMaisDicas: false
+      dicas: [
+        {
+          id: 'test-1',
+          tipo: 'sugestao',
+          titulo: 'Test',
+          conteudo: 'Content',
+          relevancia: 0.9,
+          camposRelacionados: ['campo1'],
+        },
+      ],
+      temMaisDicas: false,
     };
 
     mockApiClient.obterDicasPorEtapa.mockReturnValue(of(apiResponse));
 
     const responsePromise = new Promise<void>((resolve) => {
-      service.obterDicasPorEtapa('taxas').subscribe(response => {
+      service.obterDicasPorEtapa('taxas').subscribe((response) => {
         expect(response.dicas.length).toBe(1);
         expect(response.dicas[0].tipo).toBe('sugestao');
         expect(response.dicas[0].titulo).toBe('Test');
@@ -421,7 +573,7 @@ describe('AssistenteService - API Integration', () => {
     );
 
     const responsePromise = new Promise<void>((resolve) => {
-      service.obterDicasPorEtapa('taxas').subscribe(response => {
+      service.obterDicasPorEtapa('taxas').subscribe((response) => {
         expect(response.dicas).toEqual([]);
         expect(response.temMaisDicas).toBe(false);
         resolve();
@@ -441,7 +593,7 @@ describe('AssistenteService - API Integration', () => {
         expect(mockApiClient.registrarFeedback).toHaveBeenCalledWith({
           dicaId: 'test-1',
           util: true,
-          contexto: { etapa: 5, tipoFundo: undefined, campoAtivo: undefined }
+          contexto: { etapa: 5, tipoFundo: undefined, campoAtivo: undefined },
         });
         resolve();
       });
@@ -458,9 +610,15 @@ describe('AssistenteService - API Integration', () => {
 
     await new Promise<void>((resolve) => {
       service.registrarFeedback('test-1', true).subscribe({
-        next: () => { completed = true; },
-        error: () => { errored = true; },
-        complete: () => { resolve(); }
+        next: () => {
+          completed = true;
+        },
+        error: () => {
+          errored = true;
+        },
+        complete: () => {
+          resolve();
+        },
       });
     });
 
@@ -484,35 +642,42 @@ describe('AssistenteService - API Integration', () => {
 
   it('maps fonte data correctly from API response', async () => {
     const apiResponse: DicasResponse = {
-      dicas: [{
-        id: 'test-1',
-        tipo: 'referencia',
-        titulo: 'Test',
-        conteudo: 'Content',
-        relevancia: 0.9,
-        camposRelacionados: [],
-        fonte: {
-          documento: 'CVM 175',
-          secao: 'Art. 8',
-          dataAtualizacao: '2026-01-01'
-        }
-      }],
-      temMaisDicas: false
+      dicas: [
+        {
+          id: 'test-1',
+          tipo: 'referencia',
+          titulo: 'Test',
+          conteudo: 'Content',
+          relevancia: 0.9,
+          camposRelacionados: [],
+          fonte: {
+            documento: 'CVM 175',
+            secao: 'Art. 8',
+            dataAtualizacao: '2026-01-01',
+          },
+        },
+      ],
+      temMaisDicas: false,
     };
 
     mockApiClient.obterDicasPorEtapa.mockReturnValue(of(apiResponse));
 
     await new Promise<void>((resolve) => {
-      service.obterDicasPorEtapa('classificacao').subscribe(response => {
+      service.obterDicasPorEtapa('classificacao').subscribe((response) => {
         expect(response.dicas[0].fonte).toEqual({
           documento: 'CVM 175',
           secao: 'Art. 8',
-          dataAtualizacao: '2026-01-01'
+          dataAtualizacao: '2026-01-01',
         });
         resolve();
       });
     });
   });
+});
+
+describe('WizardContainer - Lightbulb + Offcanvas Integration', () => {
+  // Integration tests for the wizard container
+  // verifying lightbulb state updates and offcanvas data flow
 });
 ```
 
@@ -520,9 +685,20 @@ describe('AssistenteService - API Integration', () => {
 
 ```typescript
 describe('Assistente E2E', () => {
-  it('should load tips from API', async () => {
+  it('should show lit lightbulb when tips available', async () => {
     await page.goto('/fundos/wizard');
-    await page.waitForSelector('.dica-card');
+    await page.waitForSelector('.lightbulb-trigger--lit');
+
+    const badge = await page.locator('.lightbulb-trigger__badge').textContent();
+    expect(parseInt(badge || '0')).toBeGreaterThan(0);
+  });
+
+  it('should open offcanvas with tips when lightbulb clicked', async () => {
+    await page.goto('/fundos/wizard');
+    await page.waitForSelector('.lightbulb-trigger--lit');
+
+    await page.click('.lightbulb-trigger');
+    await page.waitForSelector('.assistente-offcanvas');
 
     const tips = await page.locator('.dica-card').count();
     expect(tips).toBeGreaterThan(0);
@@ -535,16 +711,23 @@ describe('Assistente E2E', () => {
 1. Start API: `nx serve core-ledger-api`
 2. Start UI: `nx serve core-ledger-ui`
 3. Navigate to wizard
-4. Verify tips load from API (check Network tab)
-5. Stop API - verify graceful degradation (no crash)
-6. Restart API - verify tips load on retry/refresh
+4. Verify lightbulb state:
+   - Loading: dim/unlit
+   - Success: lit with glow and badge count
+   - Empty: dim/unlit
+5. Click lightbulb - verify offcanvas opens
+6. Verify tips load from API (check Network tab)
 7. Click feedback button - verify API call in Network tab
+8. Stop API - verify graceful degradation (lightbulb stays dim, no crash)
+9. Restart API - verify tips load on retry/refresh
 
 ## Dependencies
 
-- Slice 03: Static Tips Service (to replace)
+- Slice 05: Dica Card Component (Offcanvas Edition)
+- Slice 06: Feedback UI (Offcanvas Edition)
 - Slice 08: Backend Controller
+- `000_component_rework.md`: Design specification
 
 ## Estimated Effort
 
-Medium - API integration and error handling
+Medium - API integration with offcanvas architecture

@@ -7,7 +7,6 @@ import { WizardStore } from './wizard-store';
 import { WIZARD_STEPS, WizardStepId } from './models/wizard.model';
 import { WizardDraft } from './models/persistence.model';
 import { WizardPersistenceService } from './services/wizard-persistence.service';
-import { WizardStepper } from './components/wizard-stepper/wizard-stepper';
 import { WizardNavigation } from './components/wizard-navigation/wizard-navigation';
 import { RecoveryBanner } from './components/recovery-banner/recovery-banner';
 import { SaveStatusIndicator } from './components/save-status-indicator/save-status-indicator';
@@ -25,7 +24,9 @@ import { DocumentosStep } from './steps/documentos-step/documentos-step';
 import { RevisaoStep } from './steps/revisao-step/revisao-step';
 import { PageHeader } from '../../../../layout/page-header/page-header';
 import { ToastService } from '../../../../services/toast-service';
-import { AssistenteDicasPanelComponent } from './components/assistente-dicas-panel/assistente-dicas-panel';
+import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { AssistenteLightbulbTrigger } from './components/assistente-lightbulb-trigger/assistente-lightbulb-trigger';
+import { AssistenteDicasOffcanvas } from './components/assistente-dicas-offcanvas/assistente-dicas-offcanvas';
 import { AssistenteService } from './services/assistente.service';
 import { AssistentePanelState, AssistentePanelError, Dica } from './models/assistente.model';
 
@@ -34,7 +35,6 @@ import { AssistentePanelState, AssistentePanelError, Dica } from './models/assis
   imports: [
     KeyValuePipe,
     PageHeader,
-    WizardStepper,
     WizardNavigation,
     RecoveryBanner,
     SaveStatusIndicator,
@@ -50,7 +50,7 @@ import { AssistentePanelState, AssistentePanelError, Dica } from './models/assis
     VinculosStep,
     DocumentosStep,
     RevisaoStep,
-    AssistenteDicasPanelComponent,
+    AssistenteLightbulbTrigger,
   ],
   providers: [WizardStore], // Store com escopo do componente
   templateUrl: './wizard-container.html',
@@ -63,6 +63,7 @@ export class WizardContainer implements DirtyComponent, OnInit {
   private readonly toastService = inject(ToastService);
   private readonly persistenceService = inject(WizardPersistenceService);
   private readonly assistenteService = inject(AssistenteService);
+  private readonly offcanvasService = inject(NgbOffcanvas);
   private readonly destroyRef = inject(DestroyRef);
 
   // Wizard Store
@@ -225,6 +226,29 @@ export class WizardContainer implements DirtyComponent, OnInit {
     if (stepConfig) {
       this.loadDicasForStep(stepConfig.key);
     }
+  }
+
+  /**
+   * Open the assistente dicas offcanvas panel.
+   */
+  openAssistenteOffcanvas(): void {
+    const ref = this.offcanvasService.open(AssistenteDicasOffcanvas, {
+      position: 'end',
+      panelClass: 'assistente-offcanvas',
+      ariaLabelledBy: 'offcanvas-assistente-title',
+    });
+
+    const instance = ref.componentInstance;
+    instance.titulo = 'Dicas para ' + this.currentStepConfig()?.label;
+    instance.state = this.assistenteState();
+    instance.dicas = this.dicas();
+    instance.error = this.assistenteError();
+
+    instance.retryRequested
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.onRetryLoadDicas();
+      });
   }
 
   /**

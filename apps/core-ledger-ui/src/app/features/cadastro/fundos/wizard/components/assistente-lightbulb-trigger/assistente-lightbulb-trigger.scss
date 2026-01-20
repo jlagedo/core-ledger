@@ -1,0 +1,319 @@
+:host {
+  display: contents;
+}
+
+.ai-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  // SVG Icon
+  &__icon {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 0 0 transparent);
+    transition: filter 0.4s ease;
+  }
+
+  // Hexagon outer stroke
+  &__hexagon {
+    stroke: var(--terminal-text-muted, #6c757d);
+    stroke-width: 1.5;
+    stroke-linejoin: miter;
+    opacity: 0.4;
+    transition: all 0.4s ease;
+  }
+
+  // Glow layer (behind hexagon)
+  &__glow-layer {
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  &__glow {
+    fill: var(--accent-amber, #ffc107);
+    filter: blur(8px);
+  }
+
+  // Inner neural pattern
+  &__pattern {
+    opacity: 0.3;
+    transition: all 0.4s ease;
+    transform-origin: 50% 50%;
+  }
+
+  &__node {
+    fill: var(--terminal-text-muted, #6c757d);
+    transition: all 0.3s ease;
+
+    &--center {
+      fill: var(--terminal-text-muted, #6c757d);
+    }
+  }
+
+  &__line {
+    stroke: var(--terminal-text-muted, #6c757d);
+    stroke-width: 0.5;
+    stroke-opacity: 0.3;
+    transition: all 0.3s ease;
+  }
+
+  &__orbit {
+    stroke: var(--terminal-text-muted, #6c757d);
+    stroke-width: 0.5;
+    stroke-opacity: 0.15;
+    stroke-dasharray: 4 4;
+    transition: all 0.4s ease;
+  }
+
+  // Corner accents
+  &__accents {
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  &__accent {
+    stroke: var(--accent-amber, #ffc107);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  // Tip count badge
+  &__count {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    font-family: var(--bs-font-monospace);
+    background: var(--accent-amber, #ffc107);
+    border: 2px solid var(--bs-body-bg, #1a1a1a);
+    border-radius: 50%;
+    color: var(--neutral-black, #000);
+    transform: scale(1);
+    animation: badge-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  // ============================================
+  // ACTIVE STATE (when tips are available)
+  // ============================================
+  &--active {
+    // Hexagon becomes vibrant
+    .ai-badge__hexagon {
+      stroke: var(--accent-amber, #ffc107);
+      stroke-width: 2;
+      opacity: 1;
+      filter: drop-shadow(0 0 4px var(--accent-amber, #ffc107));
+    }
+
+    // Glow layer becomes visible
+    .ai-badge__glow-layer {
+      opacity: 0.6;
+      animation: glow-pulse 3s ease-in-out infinite;
+    }
+
+    // Pattern becomes prominent and rotates
+    .ai-badge__pattern {
+      opacity: 1;
+      animation: pattern-rotate 20s linear infinite;
+    }
+
+    .ai-badge__node {
+      fill: var(--accent-amber, #ffc107);
+      filter: drop-shadow(0 0 2px var(--accent-amber, #ffc107));
+
+      &--center {
+        fill: var(--accent-amber, #ffc107);
+        animation: node-pulse 2s ease-in-out infinite;
+      }
+    }
+
+    .ai-badge__line {
+      stroke: var(--accent-amber, #ffc107);
+      stroke-opacity: 0.5;
+    }
+
+    .ai-badge__orbit {
+      stroke: var(--accent-amber, #ffc107);
+      stroke-opacity: 0.3;
+      stroke-dasharray: 8 8;
+      animation: orbit-spin 8s linear infinite;
+    }
+
+    // Corner accents appear
+    .ai-badge__accents {
+      opacity: 1;
+      animation: accent-flicker 4s ease-in-out infinite;
+    }
+
+    // Enhanced drop shadow on whole icon
+    .ai-badge__icon {
+      filter: drop-shadow(0 0 8px rgba(255, 193, 7, 0.4));
+    }
+  }
+
+  // ============================================
+  // HOVER STATE
+  // ============================================
+  &:hover {
+    transform: scale(1.08);
+
+    .ai-badge__hexagon {
+      stroke-width: 2.5;
+    }
+
+    .ai-badge__pattern {
+      opacity: 0.6;
+    }
+
+    &.ai-badge--active {
+      .ai-badge__glow-layer {
+        opacity: 0.8;
+      }
+
+      .ai-badge__icon {
+        filter: drop-shadow(0 0 12px rgba(255, 193, 7, 0.6));
+      }
+    }
+  }
+
+  // ============================================
+  // FOCUS STATE (accessibility)
+  // ============================================
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(255, 193, 7, 0.3);
+    border-radius: 0.25rem;
+  }
+
+  // ============================================
+  // PRESSED STATE
+  // ============================================
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+// ============================================
+// KEYFRAME ANIMATIONS
+// ============================================
+
+@keyframes glow-pulse {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes pattern-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes node-pulse {
+  0%, 100% {
+    r: 3;
+    opacity: 1;
+  }
+  50% {
+    r: 4;
+    opacity: 0.7;
+  }
+}
+
+@keyframes orbit-spin {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 157; // circumference of r=25 circle
+  }
+}
+
+@keyframes accent-flicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+// ============================================
+// REDUCED MOTION SUPPORT
+// ============================================
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-badge {
+    transition: none;
+
+    &__icon,
+    &__hexagon,
+    &__glow-layer,
+    &__pattern,
+    &__node,
+    &__line,
+    &__orbit,
+    &__accents,
+    &__count {
+      animation: none !important;
+      transition: none;
+    }
+
+    &--active .ai-badge__glow-layer {
+      opacity: 0.6;
+    }
+
+    &--active .ai-badge__accents {
+      opacity: 1;
+    }
+  }
+}
+
+// ============================================
+// SVG GRADIENT CLASSES (for defs)
+// ============================================
+
+.hex-gradient-start {
+  stop-color: var(--accent-amber, #ffc107);
+  stop-opacity: 0.8;
+}
+
+.hex-gradient-end {
+  stop-color: var(--accent-amber, #ffc107);
+  stop-opacity: 0.2;
+}

@@ -1,0 +1,60 @@
+<div class="offcanvas-header assistente-offcanvas__header">
+  <div class="assistente-offcanvas__title-group">
+    <i class="bi bi-lightbulb assistente-offcanvas__icon" aria-hidden="true"></i>
+    <div class="assistente-offcanvas__title-text">
+      <span class="assistente-offcanvas__label font-monospace">AI ASSISTANT</span>
+      <h5 class="offcanvas-title" id="offcanvas-assistente-title">{{ titulo }}</h5>
+    </div>
+  </div>
+  <button type="button" class="btn-close btn-close-white" aria-label="Fechar" (click)="close()"></button>
+</div>
+
+<div class="offcanvas-body assistente-offcanvas__body">
+  @switch (state) {
+    @case ('loading') {
+      <div class="assistente-offcanvas__loading">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="skeleton-card">
+            <div class="skeleton-card__header"></div>
+            <div class="skeleton-card__line"></div>
+            <div class="skeleton-card__line skeleton-card__line--short"></div>
+          </div>
+        }
+        <p class="assistente-offcanvas__loading-text font-monospace">Buscando dicas...</p>
+      </div>
+    }
+
+    @case ('empty') {
+      <div class="assistente-offcanvas__empty">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        <p>Nenhuma dica adicional para este contexto.</p>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="assistente-offcanvas__error">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <p>{{ error?.message || 'Erro ao carregar dicas.' }}</p>
+        @if (error?.canRetry !== false) {
+          <button type="button" class="btn btn-outline-warning btn-sm" (click)="retryRequested.emit()">
+            <i class="bi bi-arrow-clockwise"></i> Tentar novamente
+          </button>
+        }
+      </div>
+    }
+
+    @case ('success') {
+      <div class="assistente-offcanvas__tips">
+        @for (dica of dicas; track dica.id) {
+          <app-dica-card [dica]="dica" />
+        }
+      </div>
+    }
+  }
+</div>
+
+<div class="offcanvas-footer assistente-offcanvas__footer">
+  <span class="assistente-offcanvas__status font-monospace">
+    <i class="bi bi-cpu" aria-hidden="true"></i> READY
+  </span>
+</div>

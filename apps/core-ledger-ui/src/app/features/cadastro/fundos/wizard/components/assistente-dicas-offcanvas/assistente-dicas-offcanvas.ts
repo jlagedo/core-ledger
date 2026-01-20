@@ -1,0 +1,27 @@
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core';
+import { NgbActiveOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import type { AssistentePanelState, AssistentePanelError, Dica } from '../../models/assistente.model';
+import { DicaCard } from '../dica-card/dica-card';
+
+@Component({
+  selector: 'app-assistente-dicas-offcanvas',
+  standalone: true,
+  imports: [DicaCard],
+  templateUrl: './assistente-dicas-offcanvas.html',
+  styleUrl: './assistente-dicas-offcanvas.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AssistenteDicasOffcanvas {
+  private readonly activeOffcanvas = inject(NgbActiveOffcanvas);
+
+  @Input() titulo = 'AI Assistant';
+  @Input({ required: true }) state!: AssistentePanelState;
+  @Input() error: AssistentePanelError | null = null;
+  @Input({ required: true }) dicas!: Dica[];
+
+  @Output() retryRequested = new EventEmitter<void>();
+
+  close(): void {
+    this.activeOffcanvas.dismiss();
+  }
+}

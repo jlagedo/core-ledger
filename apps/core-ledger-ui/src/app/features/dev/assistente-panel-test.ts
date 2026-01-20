@@ -1,78 +1,139 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { AssistenteDicasPanelComponent } from '../cadastro/fundos/wizard/components/assistente-dicas-panel/assistente-dicas-panel';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { AssistenteLightbulbTrigger } from '../cadastro/fundos/wizard/components/assistente-lightbulb-trigger/assistente-lightbulb-trigger';
+import { AssistenteDicasOffcanvas } from '../cadastro/fundos/wizard/components/assistente-dicas-offcanvas/assistente-dicas-offcanvas';
+import type { AssistentePanelState, Dica } from '../cadastro/fundos/wizard/models/assistente.model';
 
 @Component({
   selector: 'app-assistente-panel-test',
   standalone: true,
-  imports: [AssistenteDicasPanelComponent],
+  imports: [AssistenteLightbulbTrigger],
   template: `
     <div class="test-container">
       <div class="main-content">
-        <h1>Main Content Area</h1>
-        <p>This simulates the wizard content area where the fund registration form would be.</p>
-        <p>Use the toggle button on the panel header to expand/collapse.</p>
-        <p>Resize the window below 1200px to see the mobile FAB.</p>
-      </div>
-      <app-assistente-dicas-panel titulo="Melhores Práticas">
-        <div class="sample-tips">
-          <div class="tip-item">
-            <strong>Dica 1:</strong> Preencha o CNPJ corretamente para validação automática.
+        <div class="card-header">
+          <div class="header-content">
+            <h1>Assistente Panel Test</h1>
+            <p>Click the lightbulb to open the offcanvas panel</p>
           </div>
-          <div class="tip-item">
-            <strong>Dica 2:</strong> Selecione a classificação ANBIMA apropriada.
-          </div>
-          <div class="tip-item">
-            <strong>Dica 3:</strong> Configure os limites de concentração conforme regulamento.
-          </div>
+          <app-assistente-lightbulb-trigger
+            [state]="state()"
+            [tipCount]="dicas().length"
+            (triggerClick)="openOffcanvas()"
+          />
         </div>
-      </app-assistente-dicas-panel>
+        <div class="card-body">
+          <p>This demonstrates the new lightbulb trigger + offcanvas pattern.</p>
+          <p>The lightbulb glows when tips are available and shows a badge with the count.</p>
+          <p>Clicking it opens a Bootstrap 5 offcanvas panel sliding from the right.</p>
+        </div>
+      </div>
     </div>
   `,
   styles: `
     .test-container {
-      display: flex;
-      height: calc(100vh - 67px);
-      gap: 1rem;
-      padding: 1rem;
+      padding: 2rem;
+      max-width: 1200px;
+      margin: 0 auto;
     }
 
     .main-content {
-      flex: 1;
-      padding: 1.5rem;
       background: var(--card-bg);
       border: 1px solid var(--table-border-color);
       border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 1.25rem 1.5rem;
+      background: linear-gradient(180deg, var(--amber-6) 0%, transparent 100%);
+      border-bottom: 2px solid var(--accent-amber);
+      gap: 1rem;
 
       h1 {
-        margin-bottom: 1rem;
+        margin: 0 0 0.25rem;
+        font-size: 1.25rem;
+        font-weight: 700;
         color: var(--bs-emphasis-color);
       }
 
       p {
-        color: var(--terminal-text-muted);
-        margin-bottom: 0.5rem;
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--bs-secondary-color);
       }
     }
 
-    .sample-tips {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
+    .header-content {
+      flex: 1;
+      min-width: 0;
     }
 
-    .tip-item {
-      padding: 0.75rem;
-      background: var(--amber-6);
-      border: 1px solid var(--amber-15);
-      border-radius: 2px;
-      font-size: 0.8125rem;
-      color: var(--bs-body-color);
+    .card-body {
+      padding: 2rem 1.5rem;
 
-      strong {
-        color: var(--accent-amber);
+      p {
+        color: var(--terminal-text-muted);
+        margin-bottom: 0.75rem;
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AssistentePanelTestComponent {}
+export class AssistentePanelTestComponent {
+  private readonly offcanvasService = inject(NgbOffcanvas);
+
+  readonly state = signal<AssistentePanelState>('success');
+  readonly dicas = signal<Dica[]>([
+    {
+      id: '1',
+      tipo: 'sugestao',
+      titulo: 'Validação de CNPJ',
+      conteudo: 'Preencha o CNPJ corretamente para validação automática junto à Receita Federal.',
+      relevancia: 0.9,
+      camposRelacionados: ['cnpj'],
+    },
+    {
+      id: '2',
+      tipo: 'referencia',
+      titulo: 'Classificação ANBIMA',
+      conteudo: 'Consulte o manual de classificação ANBIMA para selecionar a categoria correta do fundo.',
+      fonte: {
+        documento: 'Manual ANBIMA 2024',
+        secao: 'Classificação de Fundos',
+        dataAtualizacao: '2024-01-15',
+      },
+      relevancia: 0.8,
+      camposRelacionados: ['classificacaoAnbima'],
+    },
+    {
+      id: '3',
+      tipo: 'alerta',
+      titulo: 'Limites de Concentração',
+      conteudo: 'Configure os limites de concentração conforme especificado no regulamento do fundo.',
+      relevancia: 0.7,
+      camposRelacionados: ['limiteConcentracao'],
+    },
+  ]);
+
+  openOffcanvas(): void {
+    const ref = this.offcanvasService.open(AssistenteDicasOffcanvas, {
+      position: 'end',
+      panelClass: 'assistente-offcanvas',
+      ariaLabelledBy: 'offcanvas-assistente-title',
+    });
+
+    const instance = ref.componentInstance;
+    instance.titulo = 'Melhores Práticas';
+    instance.state = this.state();
+    instance.dicas = this.dicas();
+    instance.error = null;
+
+    instance.retryRequested.subscribe(() => {
+      console.log('Retry requested');
+    });
+  }
+}
