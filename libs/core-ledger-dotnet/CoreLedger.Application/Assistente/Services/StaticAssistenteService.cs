@@ -41,7 +41,8 @@ public class StaticAssistenteService : IAssistenteService
         return Task.FromResult(new DicasResponse
         {
             Dicas = dicasOrdenadas,
-            TemMaisDicas = false
+            TemMaisDicas = false,
+            Fonte = "static"
         });
     }
 
@@ -60,7 +61,8 @@ public class StaticAssistenteService : IAssistenteService
         return Task.FromResult(new DicasResponse
         {
             Dicas = dicasOrdenadas,
-            TemMaisDicas = false
+            TemMaisDicas = false,
+            Fonte = "static"
         });
     }
 

@@ -1,9 +1,11 @@
 using System.Reflection;
 using CoreLedger.Application.Assistente.Interfaces;
+using CoreLedger.Application.Assistente.Options;
 using CoreLedger.Application.Assistente.Services;
 using CoreLedger.Application.Behaviors;
 using CoreLedger.Domain.Cadastros.Services;
 using FluentValidation;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CoreLedger.Application;
@@ -29,8 +31,33 @@ public static class DependencyInjection
         // Register Domain Services
         services.AddScoped<FundoDomainService>();
 
-        // Register Assistente Services
-        services.AddScoped<IAssistenteService, StaticAssistenteService>();
+        return services;
+    }
+
+    public static IServiceCollection AddAssistenteServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Bind PureModelOptions from configuration
+        services.Configure<PureModelOptions>(
+            configuration.GetSection(PureModelOptions.Section));
+
+        // Always register StaticAssistenteService (used for fallback)
+        services.AddScoped<StaticAssistenteService>();
+
+        // Check if PureModel is enabled
+        var pureModelEnabled = configuration
+            .GetSection(PureModelOptions.Section)
+            .GetValue("Enabled", true);
+
+        if (pureModelEnabled)
+        {
+            services.AddScoped<IAssistenteService, PureModelAssistenteService>();
+        }
+        else
+        {
+            services.AddScoped<IAssistenteService, StaticAssistenteService>();
+        }
 
         return services;
     }

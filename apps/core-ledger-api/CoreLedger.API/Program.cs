@@ -59,6 +59,7 @@ try
     builder.Host.UseSerilog();
 
     builder.Services.AddApplication();
+    builder.Services.AddAssistenteServices(builder.Configuration);
     builder.Services.AddInfrastructure(builder.Configuration);
 
     // Configure pagination options
