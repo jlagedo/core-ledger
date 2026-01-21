@@ -12,6 +12,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="CoreLedger.UnitTests" />
+        <InternalsVisibleTo Include="CoreLedger.IntegrationTests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="MediatR" Version="14.0.0" />
         <PackageReference Include="AutoMapper" Version="16.0.0" />
         <PackageReference Include="FluentValidation" Version="12.1.1" />

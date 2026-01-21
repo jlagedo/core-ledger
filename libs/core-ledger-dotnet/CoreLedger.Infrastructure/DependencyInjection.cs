@@ -1,6 +1,8 @@
+using CoreLedger.Application.Assistente.Interfaces;
 using CoreLedger.Application.Interfaces;
 using CoreLedger.Application.Interfaces.QueryServices;
 using CoreLedger.Infrastructure.Configuration;
+using CoreLedger.Infrastructure.Options;
 using CoreLedger.Infrastructure.Persistence;
 using CoreLedger.Infrastructure.Services;
 using CoreLedger.Infrastructure.Services.QueryServices;
@@ -75,6 +77,27 @@ public static class DependencyInjection
 
         services.AddSingleton<IMessagePublisher, RabbitMQPublisher>();
         services.AddScoped<IB3ImportProcessor, B3ImportProcessor>();
+
+        // Claude LLM Service for AI assistant
+        // Supports configuration via appsettings.json or environment variable ANTHROPIC_API_KEY
+        services.Configure<ClaudeOptions>(options =>
+        {
+            configuration.GetSection(ClaudeOptions.Section).Bind(options);
+
+            // Fallback to environment variable if ApiKey not set in configuration
+            if (string.IsNullOrEmpty(options.ApiKey))
+            {
+                var envApiKey = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+                if (!string.IsNullOrEmpty(envApiKey))
+                {
+                    options.ApiKey = envApiKey;
+                }
+            }
+        });
+        services.AddHttpClient<ILlmService, ClaudeLlmService>(client =>
+        {
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        });
 
         return services;
     }
