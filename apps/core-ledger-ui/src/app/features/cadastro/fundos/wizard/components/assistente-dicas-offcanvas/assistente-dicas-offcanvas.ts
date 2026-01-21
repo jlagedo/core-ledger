@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core';
 import { NgbActiveOffcanvas } from '@ng-bootstrap/ng-bootstrap';
-import type { AssistentePanelState, AssistentePanelError, Dica } from '../../models/assistente.model';
+import type { AssistentePanelState, AssistentePanelError, Dica, DicaFeedbackEvent } from '../../models/assistente.model';
 import { DicaCard } from '../dica-card/dica-card';
 
 @Component({
@@ -20,8 +20,16 @@ export class AssistenteDicasOffcanvas {
   @Input({ required: true }) dicas!: Dica[];
 
   @Output() retryRequested = new EventEmitter<void>();
+  @Output() feedbackSubmitted = new EventEmitter<DicaFeedbackEvent>();
 
   close(): void {
     this.activeOffcanvas.dismiss();
+  }
+
+  /**
+   * Propaga o evento de feedback do DicaCard para o parent (WizardContainer).
+   */
+  onDicaFeedback(event: DicaFeedbackEvent): void {
+    this.feedbackSubmitted.emit(event);
   }
 }

@@ -106,7 +106,8 @@
       "Bash(tmux kill-session:*)",
       "Bash(docker logs:*)",
       "Bash(timeout 2 docker compose:*)",
-      "Bash(test:*)"
+      "Bash(test:*)",
+      "Bash(dotnet test:*)"
     ]
   },
   "enableAllProjectMcpServers": true,

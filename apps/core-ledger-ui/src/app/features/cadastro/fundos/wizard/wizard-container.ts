@@ -28,7 +28,7 @@ import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
 import { AssistenteLightbulbTrigger } from './components/assistente-lightbulb-trigger/assistente-lightbulb-trigger';
 import { AssistenteDicasOffcanvas } from './components/assistente-dicas-offcanvas/assistente-dicas-offcanvas';
 import { AssistenteService } from './services/assistente.service';
-import { AssistentePanelState, AssistentePanelError, Dica } from './models/assistente.model';
+import { AssistentePanelState, AssistentePanelError, Dica, DicaFeedbackEvent } from './models/assistente.model';
 
 @Component({
   selector: 'app-wizard-container',
@@ -249,6 +249,21 @@ export class WizardContainer implements DirtyComponent, OnInit {
       .subscribe(() => {
         this.onRetryLoadDicas();
       });
+
+    instance.feedbackSubmitted
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event: DicaFeedbackEvent) => {
+        this.onDicaFeedback(event);
+      });
+  }
+
+  /**
+   * Handle feedback submitted from assistente dicas.
+   * Currently logs to console (persistence will be implemented in Slice 20).
+   */
+  onDicaFeedback(event: DicaFeedbackEvent): void {
+    console.log('[Assistente] Feedback received:', event);
+    // TODO (Slice 20): Implement persistence to backend
   }
 
   /**

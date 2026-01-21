@@ -44,3 +44,16 @@ export interface DicasResponse {
   dicas: Dica[];
   temMaisDicas: boolean;
 }
+
+// =============================================================================
+// Feedback Models (Slice 06)
+// =============================================================================
+
+/** Tipo de feedback do usuário */
+export type FeedbackType = 'positive' | 'negative' | null;
+
+/** Evento de feedback emitido pelo DicaCard */
+export interface DicaFeedbackEvent {
+  dicaId: string;
+  feedback: FeedbackType;
+}

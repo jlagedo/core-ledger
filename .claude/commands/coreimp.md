@@ -1,181 +1,85 @@
----
-description: Implement a specification slice with step-by-step guidance
-allowed-tools: Read, Glob, Grep, Write, Edit, Bash, mcp__angular-cli__get_best_practices, mcp__angular-cli__list_projects, mcp__angular-cli__find_examples, mcp__angular-cli__search_documentation
-argument-hint: [spec path or pattern, e.g., "fundoai/01" or "fundoai/tips_panel"]
----
+Implemente a especificação $ARGUMENTS seguindo este fluxo:
 
-# Implement Specification Slice
+## Fase 1: Análise
 
-You are implementing a feature based on its specification slice.
+1. Leia TODA a especificação antes de começar
+2. Identifique todos os requisitos em:
+   - "Requisitos Obrigatórios"
+   - "Regras de Negócio"
+   - "Checklist de Validação"
+3. Consulte os arquivos em "Referências" para padrões do projeto
 
-## Target Specification
+## Fase 2: Implementação
 
-The user wants to implement: **$ARGUMENTS**
+1. Implemente seguindo as tabelas de regras de negócio
+2. Crie os testes para cada caso listado em "Testes Requeridos"
+3. Execute os testes e corrija falhas
 
-## Step 1: Find the Specification File
+## Fase 3: Validação (Subagent)
 
-Search for specification documents matching the argument:
+Após implementar, crie um subagent revisor usando a tool Task com contexto isolado.
 
-1. **If path includes folder** (e.g., "fundoai/01"):
-   - Search in `docs/specs/{folder}/` for files matching the pattern
-   - Numeric pattern: `XX_*.md` where XX matches the number
-   - Text pattern: `*{text}*.md` case-insensitive
+Passe para o revisor APENAS:
+1. O conteúdo completo da especificação
+2. Os caminhos dos arquivos criados/modificados
 
-2. **If just a number or text** (e.g., "01" or "tips_panel"):
-   - Search across all `docs/specs/*/` directories
-   - List matching files and ask user to confirm if multiple matches
+NÃO passe o histórico desta conversa.
 
-Use: `find docs/specs -name "*.md" | grep -i "$ARGUMENTS" | head -10`
+Use este prompt para o revisor:
 
-## Step 2: Read and Analyze the Specification
-
-Read the matched specification and create a detailed implementation plan:
-
-### 2a. Extract Key Information
-- **Objective**: What this slice achieves
-- **Scope**: Boundaries of implementation
-- **Technical Details**: Code structure, types, methods
-- **File Locations**: Where files should be created
-- **Dependencies**: Other slices that must be completed first
-- **Acceptance Criteria**: Definition of done
-
-### 2b. Check Dependencies
-For each dependency listed:
-1. Search for existing implementation
-2. If not found, warn user before proceeding
-3. Dependencies are BLOCKING - do not proceed without them
-
-## Step 3: Get Best Practices
-
-### For Angular implementations:
-1. Call `mcp__angular-cli__list_projects` to get workspace info
-2. Call `mcp__angular-cli__get_best_practices` with workspacePath
-3. Call `mcp__angular-cli__find_examples` for relevant patterns
-
-### For .NET implementations:
-- Follow Clean Architecture patterns
-- Use CQRS with MediatR for commands/queries
-- Follow repository patterns from existing code
-
-## Step 4: Pre-Implementation Checklist
-
-Before writing code, verify:
-
-- [ ] All dependencies are implemented
-- [ ] Understand the file structure from spec
-- [ ] Have read similar existing implementations
-- [ ] Best practices guidelines are loaded
-- [ ] Target directories exist
-
-## Step 5: Create Implementation Plan
-
-Present a structured plan to the user:
-
-### Implementation Plan for: [Slice Name]
-
-**Objective**: [objective from spec]
-
-**Files to Create/Modify**:
-| File | Action | Purpose |
-|------|--------|---------|
-| [path] | Create/Modify | [description] |
-| ... | ... | ... |
-
-**Implementation Order**:
-1. [First task] - [brief description]
-2. [Second task] - [brief description]
-3. ...
-
-**Acceptance Criteria Summary**:
-- [ ] [criteria 1]
-- [ ] [criteria 2]
-- ...
-
-**Shall I proceed with implementation?**
-
-## Step 6: Implement
-
-Follow the spec precisely. For each file:
-
-### 6a. Angular Components
 ```
-- Create standalone component
-- Use OnPush change detection
-- Use inject() for dependencies
-- Use input()/output() for component API
-- Use signals for state
-- Use @if/@for/@switch control flow
-- Follow SCSS patterns from design system
+# Revisor de Implementação
+
+Você é um revisor técnico. Valide se o código atende TODOS os requisitos da especificação.
+
+## Especificação
+[inserir conteúdo da spec]
+
+## Arquivos para Revisar
+[inserir lista de arquivos]
+
+## Processo
+1. Leia a especificação e identifique CADA requisito
+2. Para cada requisito, busque evidência no código
+3. Se não encontrar evidência clara, marque como não-conforme
+
+## Formato do Relatório
+
+### ✅ Conformidades
+- [Requisito]: Implementado em [arquivo:linha]
+
+### ❌ Não-conformidades
+- [Requisito]
+  - Esperado: [o que a spec pede]
+  - Encontrado: [o que está no código]
+  - Correção: [como corrigir]
+
+### 📊 Resumo
+- Requisitos: X | Conformes: Y | Não-conformes: Z
+
+## Regras
+- Seja literal: se a spec diz "#6366f1", verifique essa cor exata
+- Verifique thresholds: ">= 0.8" não é "> 0.8"
+- Teste existe ≠ teste correto: verifique se cobre o caso especificado
 ```
 
-### 6b. .NET Code
-```
-- Create DTOs in Application layer
-- Create domain models in Domain layer
-- Create handlers with MediatR
-- Create controllers with proper routing
-- Add validation with FluentValidation
-```
+## Fase 4: Correção
 
-### 6c. Tests
-```
-- Create unit tests matching spec's Test Plan
-- Follow existing test patterns in codebase
-- Include all test cases from spec
-```
+Se o revisor encontrar não-conformidades:
+1. Corrija cada item reportado
+2. Execute os testes novamente
+3. Solicite nova revisão (repetir Fase 3)
+4. Repita até: 0 não-conformidades
 
-## Step 7: Post-Implementation Verification
+## Fase 5: Conclusão
 
-After implementation, run verification:
+Quando aprovado (0 não-conformidades), finalize com:
 
-### 7a. Build Check
-```bash
-nx build core-ledger-ui  # For Angular
-dotnet build             # For .NET
-```
+### Arquivos Criados/Modificados
+[lista]
 
-### 7b. Test Check
-```bash
-nx test core-ledger-ui   # For Angular
-dotnet test              # For .NET
-```
+### Relatório Final do Revisor
+[último relatório]
 
-### 7c. Acceptance Criteria Validation
-Go through each acceptance criterion and verify:
-- [ ] [criteria] → Implemented in [file:line]
-
-## Step 8: Summary Report
-
-After implementation, provide:
-
-### Implementation Summary
-
-**Slice**: [name]
-**Status**: ✅ Complete / ⚠️ Partial / ❌ Failed
-
-**Files Created/Modified**:
-| File | Status |
-|------|--------|
-| [path] | ✅ Created |
-| ... | ... |
-
-**Acceptance Criteria**:
-| # | Criteria | Status |
-|---|----------|--------|
-| 1 | [criteria] | ✅/❌ |
-| ... | ... | ... |
-
-**Tests**:
-| Test | Status |
-|------|--------|
-| [test name] | ✅/❌ |
-| ... | ... |
-
-**Build Status**: ✅ Pass / ❌ Fail
-**Test Status**: ✅ Pass / ❌ Fail
-
-**Notes**:
-- [Any important notes or deviations from spec]
-
-**Next Steps**:
-- [Suggested next slice to implement based on dependencies]
+### Testes
+[resultado da execução]

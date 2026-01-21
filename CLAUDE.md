@@ -74,10 +74,13 @@ nx build core-ledger-dotnet          # Build shared .NET libraries
 nx run-many -t build                 # Build all
 
 # Test
-nx test core-ledger-ui               # Angular Vitest tests
-nx test core-ledger-dotnet           # .NET unit tests
-nx run core-ledger-dotnet:test:integration  # .NET integration tests
-nx e2e core-ledger-e2e               # Playwright E2E tests
+nx test core-ledger-ui                      # Angular Vitest unit tests
+nx test core-ledger-dotnet                  # .NET unit tests only (420 tests)
+nx run core-ledger-dotnet:test:unit         # .NET unit tests (explicit alias)
+nx run core-ledger-dotnet:test:integration  # .NET integration tests (Testcontainers)
+nx e2e core-ledger-e2e                      # Playwright E2E tests (headless)
+nx run core-ledger-e2e:e2e:ui               # Playwright E2E with UI mode
+nx run-many -t test                         # Run all unit tests (UI + .NET)
 
 # Other
 nx graph                             # Visualize dependency graph
@@ -96,7 +99,8 @@ npm run start:auth           # Start Angular UI with Auth0
 npm run start:api            # Start .NET API
 npm run start:worker         # Start .NET Worker
 npm run build                # Build all projects
-npm run test                 # Test all projects
+npm run test                 # Test all unit tests (UI + .NET)
+npm run affected:test        # Test only affected projects
 npm run e2e                  # Run E2E tests
 npm run db:migrate           # Run database migrations
 npm run docker:up            # Start infrastructure services
@@ -171,6 +175,18 @@ audit      → Logs and history
 ### Nx Task Caching
 Nx caches build outputs. Use `nx reset` to clear cache if needed.
 
+### Testing Standards
+
+**Angular UI Tests:**
+All Angular UI tests MUST follow the rules defined in `docs/testing/angular-ui-testing-directive.md`:
+- Test user-visible behavior, never internal implementation
+- Interact via DOM events (not direct method calls)
+- Use `fixture.detectChanges()` manually (zoneless Angular 21)
+- Use Vitest timers (`vi.useFakeTimers()`, not `fakeAsync()`)
+- Mock only external boundaries (HTTP, storage, timers)
+- NO "should create" tests
+- See directive for complete rules and patterns
+
 ### Project-Specific Instructions
 Each project has its own `CLAUDE.md` with detailed architecture and commands:
 - `apps/core-ledger-ui/CLAUDE.md` - Angular UI patterns and conventions
@@ -221,6 +237,7 @@ All documentation is centralized in `/docs/`:
 - `docs/specs/ui/` - UI specifications (Angular)
 - `docs/specs/po/` - Product owner specifications
 - `docs/testing/` - E2E test coverage and Brazilian test data
+  - `docs/testing/angular-ui-testing-directive.md` - **MANDATORY Angular UI testing rules**
 - `docs/etl/` - B3 instruments ETL pipeline
 - `docs/compliance/` - Angular compliance review guides
 - `docs/aidebug/` - AI debugging research and bug patterns
