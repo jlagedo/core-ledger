@@ -8,6 +8,7 @@ public record DicaDto
     public required string Conteudo { get; init; }
     public FonteDicaDto? Fonte { get; init; }
     public required double Relevancia { get; init; }
+    public IReadOnlyList<string>? CamposRelacionados { get; init; }
 }
 
 public record FonteDicaDto

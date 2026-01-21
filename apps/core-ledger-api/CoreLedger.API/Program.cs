@@ -158,6 +158,9 @@ try
     app.MapInstituicoesEndpoints();
     app.MapClassificacoesAnbimaEndpoints();
 
+    // Assistente endpoints
+    app.MapAssistenteEndpoints();
+
     app.MapHealthChecks("/health");
     app.MapHealthChecks("/health/ready");
     app.MapHealthChecks("/health/live");

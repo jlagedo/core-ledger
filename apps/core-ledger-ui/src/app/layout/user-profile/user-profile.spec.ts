@@ -39,7 +39,7 @@ describe('UserProfile', () => {
       fixture.detectChanges();
 
       const toggleSpy = vi.spyOn(themeService, 'toggleTheme');
-      const themeButton = fixture.nativeElement.querySelector('[aria-label*="Switch to"]');
+      const themeButton = fixture.nativeElement.querySelector('[aria-label*="Mudar para"]');
 
       themeButton.click();
       expect(toggleSpy).toHaveBeenCalled();

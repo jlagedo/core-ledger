@@ -1,4 +1,6 @@
 using System.Reflection;
+using CoreLedger.Application.Assistente.Interfaces;
+using CoreLedger.Application.Assistente.Services;
 using CoreLedger.Application.Behaviors;
 using CoreLedger.Domain.Cadastros.Services;
 using FluentValidation;
@@ -26,6 +28,9 @@ public static class DependencyInjection
 
         // Register Domain Services
         services.AddScoped<FundoDomainService>();
+
+        // Register Assistente Services
+        services.AddScoped<IAssistenteService, StaticAssistenteService>();
 
         return services;
     }

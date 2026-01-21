@@ -308,6 +308,7 @@ describe('SidenavStore', () => {
           Admin: false,
         },
         isSidenavCollapsed: true,
+        isDeadlineTickerMinimized: true,
       });
     });
 
