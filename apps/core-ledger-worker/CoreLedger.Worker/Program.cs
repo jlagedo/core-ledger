@@ -105,8 +105,6 @@ try
 
     builder.Services.AddHostedService<B3ImportConsumer>();
     builder.Services.AddHostedService<TestConnectionConsumer>();
-    builder.Services.AddHostedService<TransactionOutboxProcessor>();
-    builder.Services.AddHostedService<TransactionProcessingConsumer>();
 
     var app = builder.Build();
 

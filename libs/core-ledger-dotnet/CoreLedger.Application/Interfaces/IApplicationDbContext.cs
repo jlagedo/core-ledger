@@ -3,8 +3,6 @@ using CoreLedger.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
-#pragma warning disable CS0618 // Type or member is obsolete - Fund is deprecated but still used for legacy support
-
 namespace CoreLedger.Application.Interfaces;
 
 /// <summary>
@@ -16,7 +14,6 @@ public interface IApplicationDbContext
     DbSet<AccountType> AccountTypes { get; }
     DbSet<Account> Accounts { get; }
     DbSet<CoreJob> CoreJobs { get; }
-    DbSet<Fund> Funds { get; }
     DbSet<Fundo> Fundos { get; }
     DbSet<FundoClasse> FundoClasses { get; }
     DbSet<FundoSubclasse> FundoSubclasses { get; }
@@ -27,12 +24,6 @@ public interface IApplicationDbContext
     DbSet<Indexador> Indexadores { get; }
     DbSet<HistoricoIndexador> HistoricosIndexadores { get; }
     DbSet<Security> Securities { get; }
-    DbSet<TransactionStatus> TransactionStatuses { get; }
-    DbSet<TransactionType> TransactionTypes { get; }
-    DbSet<TransactionSubType> TransactionSubTypes { get; }
-    DbSet<Transaction> Transactions { get; }
-    DbSet<TransactionIdempotency> TransactionIdempotencies { get; }
-    DbSet<TransactionCreatedOutboxMessage> TransactionCreatedOutboxMessages { get; }
     DbSet<User> Users { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<Calendario> Calendarios { get; }

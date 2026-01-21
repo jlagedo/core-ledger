@@ -12,8 +12,8 @@ namespace CoreLedger.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "todos");
+            // Use conditional drop since the creation migration was deleted
+            migrationBuilder.Sql("DROP TABLE IF EXISTS todos CASCADE;");
         }
 
         /// <inheritdoc />

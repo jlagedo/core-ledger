@@ -48,10 +48,8 @@ public static class DependencyInjection
 
         // Query Services for complex RFC-8040 filtering operations
         services.AddScoped<IAccountQueryService, AccountQueryService>();
-        services.AddScoped<IFundQueryService, FundQueryService>();
         services.AddScoped<ISecurityQueryService, SecurityQueryService>();
         services.AddScoped<ICoreJobQueryService, CoreJobQueryService>();
-        services.AddScoped<ITransactionQueryService, TransactionQueryService>();
         services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
         services.AddScoped<ICalendarioQueryService, CalendarioQueryService>();
         services.AddScoped<IIndexadorQueryService, IndexadorQueryService>();

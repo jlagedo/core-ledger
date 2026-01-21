@@ -131,9 +131,7 @@ try
     app.MapSignalRHubs();
 
     // Minimal API endpoint registrations
-    app.MapFundsEndpoints();
     app.MapAccountsEndpoints();
-    app.MapTransactionsEndpoints();
     app.MapSecuritiesEndpoints();
     app.MapUsersEndpoints();
     app.MapJobsIngestionEndpoints();
@@ -141,9 +139,6 @@ try
     app.MapAuditLogsEndpoints();
     app.MapCoreJobsEndpoints();
     app.MapAccountTypesEndpoints();
-    app.MapTransactionTypesEndpoints();
-    app.MapTransactionSubTypesEndpoints();
-    app.MapTransactionStatusesEndpoints();
     app.MapSecurityTypesEndpoints();
     app.MapCalendarioEndpoints();
     app.MapIndexadoresEndpoints();

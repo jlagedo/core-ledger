@@ -108,7 +108,10 @@
       "Bash(timeout 2 docker compose:*)",
       "Bash(test:*)",
       "Bash(dotnet test:*)",
-      "Bash(dotnet ef database update:*)"
+      "Bash(dotnet ef database update:*)",
+      "Bash(git checkout:*)",
+      "Bash(dotnet ef migrations add:*)",
+      "Bash(dotnet ef migrations remove:*)"
     ]
   },
   "enableAllProjectMcpServers": true,
