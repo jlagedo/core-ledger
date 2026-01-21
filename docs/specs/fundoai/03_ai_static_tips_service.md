@@ -45,7 +45,6 @@ export interface Dica {
   conteudo: string;       // Supports markdown
   fonte?: FonteDica;
   relevancia: number;     // 0-1
-  camposRelacionados: string[];
 }
 
 export interface DicasResponse {
@@ -99,16 +98,14 @@ export class AssistenteService {
           secao: 'Art. 8º',
           dataAtualizacao: '2025-12-01'
         },
-        relevancia: 0.9,
-        camposRelacionados: ['nome', 'nomeFantasia']
+        relevancia: 0.9
       },
       {
         id: 'id-002',
         tipo: 'sugestao',
         titulo: 'CNPJ',
         conteudo: 'Certifique-se de que o CNPJ está ativo na Receita Federal antes de prosseguir.',
-        relevancia: 0.85,
-        camposRelacionados: ['cnpj']
+        relevancia: 0.85
       }
     ],
 
@@ -123,8 +120,7 @@ export class AssistenteService {
           secao: 'Anexo Normativo I',
           dataAtualizacao: '2025-12-01'
         },
-        relevancia: 0.95,
-        camposRelacionados: ['classificacaoCvm']
+        relevancia: 0.95
       },
       {
         id: 'cl-002',
@@ -136,8 +132,7 @@ export class AssistenteService {
           secao: 'Capítulo III',
           dataAtualizacao: '2025-11-15'
         },
-        relevancia: 0.9,
-        camposRelacionados: ['classificacaoAnbima']
+        relevancia: 0.9
       }
     ],
 
@@ -147,8 +142,7 @@ export class AssistenteService {
         tipo: 'sugestao',
         titulo: 'Público Alvo',
         conteudo: 'Fundos para **Investidores Qualificados** possuem maior flexibilidade regulatória, mas menor base de distribuição.',
-        relevancia: 0.88,
-        camposRelacionados: ['publicoAlvo']
+        relevancia: 0.88
       }
     ],
 
@@ -162,8 +156,7 @@ export class AssistenteService {
           documento: 'Manual de Marcação a Mercado ANBIMA',
           dataAtualizacao: '2025-10-20'
         },
-        relevancia: 0.92,
-        camposRelacionados: ['tipoCota']
+        relevancia: 0.92
       }
     ],
 
@@ -177,8 +170,7 @@ export class AssistenteService {
           documento: 'Pesquisa de Taxas ANBIMA',
           dataAtualizacao: '2026-01-10'
         },
-        relevancia: 0.95,
-        camposRelacionados: ['taxaAdministracao']
+        relevancia: 0.95
       },
       {
         id: 'tx-002',
@@ -190,16 +182,14 @@ export class AssistenteService {
           secao: 'Art. 15',
           dataAtualizacao: '2025-12-01'
         },
-        relevancia: 0.88,
-        camposRelacionados: ['highWaterMark', 'taxaPerformance']
+        relevancia: 0.88
       },
       {
         id: 'tx-003',
         tipo: 'alerta',
         titulo: 'Taxa de Performance',
         conteudo: 'Taxas de performance acima de **20%** podem ser questionadas por investidores institucionais. Avalie o posicionamento competitivo.',
-        relevancia: 0.82,
-        camposRelacionados: ['taxaPerformance']
+        relevancia: 0.82
       }
     ],
 
@@ -209,16 +199,14 @@ export class AssistenteService {
         tipo: 'informacao',
         titulo: 'Prazo de Cotização',
         conteudo: 'O prazo de cotização (D+N) impacta diretamente a **liquidez** percebida pelo investidor. Fundos com D+0 ou D+1 são mais atrativos para varejo.',
-        relevancia: 0.9,
-        camposRelacionados: ['prazoCotizacao']
+        relevancia: 0.9
       },
       {
         id: 'pz-002',
         tipo: 'sugestao',
         titulo: 'Carência',
         conteudo: 'Períodos de carência são comuns em fundos de **crédito privado** e **estruturados**. Para fundos líquidos, evite carência quando possível.',
-        relevancia: 0.85,
-        camposRelacionados: ['carencia']
+        relevancia: 0.85
       }
     ],
 
@@ -233,8 +221,7 @@ export class AssistenteService {
           secao: 'Art. 12',
           dataAtualizacao: '2025-12-01'
         },
-        relevancia: 0.9,
-        camposRelacionados: ['classes']
+        relevancia: 0.9
       }
     ],
 
@@ -244,8 +231,7 @@ export class AssistenteService {
         tipo: 'informacao',
         titulo: 'Revisão Final',
         conteudo: 'Verifique todos os dados antes de enviar. Alterações após o registro podem exigir **assembleia de cotistas**.',
-        relevancia: 0.95,
-        camposRelacionados: []
+        relevancia: 0.95
       }
     ]
   };
@@ -267,22 +253,6 @@ export class AssistenteService {
   }
 
   /**
-   * Get tips for a specific field within a step
-   */
-  obterDicasPorCampo(etapa: WizardStepId, campo: string): Observable<DicasResponse> {
-    const todasDicas = this.dicasPorEtapa[etapa] || [];
-
-    const dicasFiltradas = todasDicas.filter(
-      dica => dica.camposRelacionados.includes(campo)
-    );
-
-    return of({
-      dicas: dicasFiltradas,
-      temMaisDicas: false
-    }).pipe(delay(this.SIMULATED_DELAY_MS));
-  }
-
-  /**
    * Get all tips (for debugging/testing)
    */
   obterTodasDicas(): Observable<Record<WizardStepId, Dica[]>> {
@@ -299,7 +269,6 @@ export class AssistenteService {
 - [ ] Tips include variety of tipos (referencia, sugestao, alerta, informacao)
 - [ ] Tips include fonte references where applicable
 - [ ] obterDicasPorEtapa returns Observable with simulated delay
-- [ ] obterDicasPorCampo filters by campo
 - [ ] Tips sorted by relevancia
 
 ## Test Plan
@@ -335,7 +304,6 @@ describe('AssistenteService', () => {
         expect(response.dicas[0]).toHaveProperty('titulo');
         expect(response.dicas[0]).toHaveProperty('conteudo');
         expect(response.dicas[0]).toHaveProperty('relevancia');
-        expect(response.dicas[0]).toHaveProperty('camposRelacionados');
         resolve();
       });
     });
@@ -350,21 +318,6 @@ describe('AssistenteService', () => {
         expect(response.dicas.length).toBeGreaterThanOrEqual(3);
         const tipos = response.dicas.map(d => d.tipo);
         expect(tipos).toContain('referencia');
-        resolve();
-      });
-    });
-
-    vi.advanceTimersByTime(1000);
-    await responsePromise;
-  });
-
-  it('filters tips by campo returning only matching results', async () => {
-    const responsePromise = new Promise<void>((resolve) => {
-      service.obterDicasPorCampo('taxas', 'taxaAdministracao').subscribe(response => {
-        expect(response.dicas.length).toBeGreaterThan(0);
-        expect(response.dicas.every(d =>
-          d.camposRelacionados.includes('taxaAdministracao')
-        )).toBe(true);
         resolve();
       });
     });

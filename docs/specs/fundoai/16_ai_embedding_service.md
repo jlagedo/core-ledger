@@ -1,4 +1,4 @@
-# Slice 13: Embedding Service
+# Slice 16: Embedding Service (Deferred - Phase 5)
 
 ## Objective
 
@@ -274,8 +274,8 @@ public class TextChunkingServiceTests
 
 ## Dependencies
 
-- Slice 10: Document Schema
-- Slice 11: Document Upload API
+- Slice 13: Document Schema
+- Slice 14: Document Upload API
 
 ## Estimated Effort
 

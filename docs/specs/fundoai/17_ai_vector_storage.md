@@ -1,4 +1,4 @@
-# Slice 14: Vector Storage
+# Slice 17: Vector Storage (Deferred - Phase 5)
 
 ## Objective
 
@@ -211,8 +211,8 @@ public class VectorRepositoryTests
 
 ## Dependencies
 
-- Slice 10: Document Schema
-- Slice 13: Embedding Service
+- Slice 13: Document Schema
+- Slice 16: Embedding Service
 
 ## Estimated Effort
 

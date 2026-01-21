@@ -1,4 +1,4 @@
-# Slice 17: RAG Orchestration
+# Slice 19: RAG Orchestration (Deferred - Phase 5)
 
 ## Objective
 
@@ -301,8 +301,8 @@ public class RagIntegrationTests
 
 ## Dependencies
 
-- Slice 15: Vector Search Service
-- Slice 16: LLM Service
+- Slice 11: Pure Model Service (for fallback pattern)
+- Slice 18: Vector Search Service
 
 ## Estimated Effort
 

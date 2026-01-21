@@ -148,7 +148,6 @@ export interface Dica {
   conteudo: string; // Markdown support
   fonte?: FonteDica;
   relevancia: number; // 0-1
-  camposRelacionados: string[];
 }
 
 export interface AssistentePanelError {

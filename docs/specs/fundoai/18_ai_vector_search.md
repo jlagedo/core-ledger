@@ -1,4 +1,4 @@
-# Slice 15: Vector Search Service
+# Slice 18: Vector Search Service (Deferred - Phase 5)
 
 ## Objective
 
@@ -226,8 +226,8 @@ public class VectorSearchServiceTests
 
 ## Dependencies
 
-- Slice 13: Embedding Service
-- Slice 14: Vector Storage
+- Slice 16: Embedding Service
+- Slice 17: Vector Storage
 
 ## Estimated Effort
 

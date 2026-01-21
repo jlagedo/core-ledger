@@ -96,7 +96,6 @@ public class Dica
     public string Conteudo { get; private set; } = string.Empty;
     public FonteDica? Fonte { get; private set; }
     public double Relevancia { get; private set; }
-    public IReadOnlyList<string> CamposRelacionados { get; private set; } = Array.Empty<string>();
 
     private Dica() { } // EF Core
 
@@ -106,7 +105,6 @@ public class Dica
         string titulo,
         string conteudo,
         double relevancia,
-        IEnumerable<string>? camposRelacionados = null,
         FonteDica? fonte = null)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -125,7 +123,6 @@ public class Dica
             Titulo = titulo,
             Conteudo = conteudo,
             Relevancia = relevancia,
-            CamposRelacionados = camposRelacionados?.ToList() ?? new List<string>(),
             Fonte = fonte
         };
     }
@@ -149,7 +146,6 @@ public class DocumentoConhecimento
     public IReadOnlyList<string> Tags { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> TiposFundo { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<int> EtapasWizard { get; private set; } = Array.Empty<int>();
-    public IReadOnlyList<string> CamposRelacionados { get; private set; } = Array.Empty<string>();
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
@@ -177,13 +173,11 @@ public class DocumentoConhecimento
     public void SetMetadados(
         IEnumerable<string>? tags = null,
         IEnumerable<string>? tiposFundo = null,
-        IEnumerable<int>? etapasWizard = null,
-        IEnumerable<string>? camposRelacionados = null)
+        IEnumerable<int>? etapasWizard = null)
     {
         Tags = tags?.ToList() ?? new List<string>();
         TiposFundo = tiposFundo?.ToList() ?? new List<string>();
         EtapasWizard = etapasWizard?.ToList() ?? new List<int>();
-        CamposRelacionados = camposRelacionados?.ToList() ?? new List<string>();
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -215,7 +209,6 @@ public record DicaDto
     public required string Conteudo { get; init; }
     public FonteDicaDto? Fonte { get; init; }
     public required double Relevancia { get; init; }
-    public required IReadOnlyList<string> CamposRelacionados { get; init; }
 }
 
 public record FonteDicaDto
@@ -237,7 +230,6 @@ public record DicasRequest
     public string? ClassificacaoCvm { get; init; }
     public string? PublicoAlvo { get; init; }
     public Dictionary<string, object>? ContextoFormulario { get; init; }
-    public string? CampoAtivo { get; init; }
     public IReadOnlyList<string>? HistoricoInteracao { get; init; }
 }
 ```
@@ -269,7 +261,6 @@ public record FeedbackContextoDto
 {
     public int? Etapa { get; init; }
     public string? TipoFundo { get; init; }
-    public string? CampoAtivo { get; init; }
 }
 ```
 
@@ -293,7 +284,6 @@ public static class DicaMappingExtensions
             Titulo = dica.Titulo,
             Conteudo = dica.Conteudo,
             Relevancia = dica.Relevancia,
-            CamposRelacionados = dica.CamposRelacionados,
             Fonte = dica.Fonte is not null
                 ? new FonteDicaDto
                 {
@@ -343,14 +333,12 @@ public class DicaTests
             TipoDica.Sugestao,
             "Test Title",
             "Test content",
-            0.85,
-            new[] { "campo1", "campo2" });
+            0.85);
 
         // Assert
         Assert.Equal("test-001", dica.Id);
         Assert.Equal(TipoDica.Sugestao, dica.Tipo);
         Assert.Equal(0.85, dica.Relevancia);
-        Assert.Equal(2, dica.CamposRelacionados.Count);
     }
 
     [Fact]

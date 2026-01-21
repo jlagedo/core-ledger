@@ -1,4 +1,4 @@
-# Slice 10: Document Schema
+# Slice 13: Document Schema (Deferred - Phase 4)
 
 ## Objective
 

@@ -1,4 +1,4 @@
-# Slice 19: Caching Layer
+# Slice 20: Caching Layer (Deferred - Phase 6)
 
 ## Objective
 
@@ -320,7 +320,7 @@ public class RedisCacheServiceTests
 
 ## Dependencies
 
-- Slice 17: RAG Orchestration
+- Slice 11: Pure Model Service (or Slice 19: RAG Orchestration)
 
 ## Notes
 

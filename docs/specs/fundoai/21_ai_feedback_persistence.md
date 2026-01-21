@@ -1,4 +1,4 @@
-# Slice 20: Feedback Persistence
+# Slice 21: Feedback Persistence (Deferred - Phase 6)
 
 ## Objective
 
@@ -454,7 +454,7 @@ public class FeedbackApiTests
 ## Dependencies
 
 - Slice 06: Feedback UI
-- Slice 10: Document Schema
+- Slice 08: Backend Controller
 
 ## Estimated Effort
 

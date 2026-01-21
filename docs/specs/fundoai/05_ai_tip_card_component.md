@@ -83,14 +83,6 @@ interface TypeConfig {
           </small>
         </footer>
       }
-
-      @if (dica().camposRelacionados.length > 0) {
-        <div class="dica-card__fields">
-          @for (campo of dica().camposRelacionados; track campo) {
-            <span class="dica-card__field-tag font-monospace">{{ campo }}</span>
-          }
-        </div>
-      }
     </article>
   `,
   styleUrl: './dica-card.scss',
@@ -291,25 +283,6 @@ export class DicaCard {
   &__source-section {
     opacity: 0.7;
   }
-
-  // Related fields
-  &__fields {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--amber-10);
-  }
-
-  &__field-tag {
-    padding: 0.125rem 0.375rem;
-    background: var(--amber-6, rgba(255, 160, 40, 0.06));
-    border: 1px solid var(--amber-10);
-    border-radius: 2px;
-    font-size: 0.5625rem;
-    letter-spacing: 0.05em;
-    color: var(--terminal-text-muted);
-  }
 }
 
 // Reduced motion support
@@ -332,7 +305,6 @@ export class DicaCard {
   - `informacao` → blue (#3b82f6)
 - [ ] High-relevance indicator (star) for tips with relevancia >= 0.8
 - [ ] Source/reference displayed in footer when available
-- [ ] Related fields shown as terminal-style tags
 - [ ] Uses Angular signals (`input.required`)
 - [ ] Uses modern control flow (`@if`, `@for`)
 - [ ] Bloomberg terminal aesthetic with amber accents
@@ -364,7 +336,6 @@ describe('DicaCard', () => {
       dataAtualizacao: '2026-01-01',
     },
     relevancia: 0.9,
-    camposRelacionados: ['prazoResgate', 'diaUtil'],
   };
 
   beforeEach(async () => {
@@ -479,24 +450,6 @@ describe('DicaCard', () => {
     const footer = fixture.nativeElement.querySelector('.dica-card__footer');
     expect(footer).toBeNull();
   });
-
-  it('displays related fields as tags', () => {
-    fixture.componentRef.setInput('dica', mockDica);
-    fixture.detectChanges();
-
-    const tags = fixture.nativeElement.querySelectorAll('.dica-card__field-tag');
-    expect(tags.length).toBe(2);
-    expect(tags[0].textContent).toContain('prazoResgate');
-    expect(tags[1].textContent).toContain('diaUtil');
-  });
-
-  it('hides fields section when camposRelacionados empty', () => {
-    fixture.componentRef.setInput('dica', { ...mockDica, camposRelacionados: [] });
-    fixture.detectChanges();
-
-    const fields = fixture.nativeElement.querySelector('.dica-card__fields');
-    expect(fields).toBeNull();
-  });
 });
 ```
 
@@ -510,6 +463,7 @@ describe('DicaCard', () => {
 6. Verify high-relevance star appears for relevancia >= 0.8
 7. Verify hover state with subtle glow effect
 8. Verify terminal aesthetic (amber accents, monospace fonts)
+9. Verify tips display cleanly without field binding tags
 
 ## Dependencies
 

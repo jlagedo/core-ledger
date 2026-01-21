@@ -1,4 +1,4 @@
-# Slice 11: Document Upload API
+# Slice 14: Document Upload API (Deferred - Phase 4)
 
 ## Objective
 
@@ -493,7 +493,7 @@ public class UploadDocumentoCommandHandlerTests
 
 ## Dependencies
 
-- Slice 10: Document Schema
+- Slice 13: Document Schema
 
 ## Estimated Effort
 

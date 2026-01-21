@@ -1,4 +1,4 @@
-# Slice 12: Document Admin UI
+# Slice 15: Document Admin UI (Deferred - Phase 4)
 
 ## Objective
 
@@ -958,7 +958,7 @@ describe('DocumentoUploadModalComponent', () => {
 
 ## Dependencies
 
-- Slice 11: Document Upload API
+- Slice 14: Document Upload API
 
 ## Estimated Effort
 
