@@ -81,6 +81,10 @@ export class WizardContainer implements DirtyComponent, OnInit {
   readonly dicas = signal<Dica[]>([]);
   readonly assistenteError = signal<AssistentePanelError | null>(null);
 
+  // Computed signals for lightbulb
+  readonly tipCount = computed(() => this.dicas().length);
+  readonly hasTips = computed(() => this.dicas().length > 0);
+
   /**
    * Prevents accidental browser close/refresh when there are unsaved changes.
    * Shows the browser's native "Leave site?" dialog.
@@ -220,8 +224,10 @@ export class WizardContainer implements DirtyComponent, OnInit {
 
   /**
    * Retry loading tips for the current step.
+   * Clears cache before reloading to ensure fresh data.
    */
   onRetryLoadDicas(): void {
+    this.assistenteService.limparCache();
     const stepConfig = this.currentStepConfig();
     if (stepConfig) {
       this.loadDicasForStep(stepConfig.key);
@@ -259,11 +265,23 @@ export class WizardContainer implements DirtyComponent, OnInit {
 
   /**
    * Handle feedback submitted from assistente dicas.
-   * Currently logs to console (persistence will be implemented in Slice 20).
+   * Submits feedback to backend API.
    */
   onDicaFeedback(event: DicaFeedbackEvent): void {
-    console.log('[Assistente] Feedback received:', event);
-    // TODO (Slice 20): Implement persistence to backend
+    if (event.feedback === null) {
+      return; // No feedback to submit
+    }
+
+    const stepConfig = this.currentStepConfig();
+    const util = event.feedback === 'positive';
+
+    this.assistenteService
+      .registrarFeedback(event.dicaId, util, {
+        etapa: stepConfig?.id,
+        tipoFundo: undefined, // TODO: Get from store when available
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
   }
 
   /**

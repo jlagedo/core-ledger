@@ -1,288 +1,561 @@
 /**
  * AssistenteService Tests
  *
- * Tests for the static tips service.
- * Verifies tip retrieval, filtering, and sorting behavior.
+ * Tests for the API-integrated tips service.
+ * Verifies API integration, caching, retry logic, and error handling.
  */
 
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
-import { vi } from 'vitest';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AssistenteService } from './assistente.service';
-import { Dica, DicasResponse } from '../models/assistente.model';
+
+const API_BASE = '/api/v1/assistente';
+
+// Mock API response
+const mockApiResponse = {
+  dicas: [
+    {
+      id: 'tip-1',
+      tipo: 'referencia',
+      titulo: 'Test Tip 1',
+      conteudo: 'Test content 1',
+      fonte: {
+        documento: 'Test Document',
+        secao: 'Section 1',
+        dataAtualizacao: '2024-01-15',
+      },
+      relevancia: 0.95,
+      camposRelacionados: ['field1', 'field2'],
+    },
+    {
+      id: 'tip-2',
+      tipo: 'sugestao',
+      titulo: 'Test Tip 2',
+      conteudo: 'Test content 2',
+      relevancia: 0.85,
+      camposRelacionados: ['field3'],
+    },
+  ],
+  temMaisDicas: false,
+};
 
 describe('AssistenteService', () => {
   let service: AssistenteService;
+  let httpMock: HttpTestingController;
 
   beforeEach(() => {
     vi.useFakeTimers();
 
     TestBed.configureTestingModule({
-      providers: [AssistenteService],
+      providers: [AssistenteService, provideHttpClient(), provideHttpClientTesting()],
     });
 
     service = TestBed.inject(AssistenteService);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
+    httpMock.verify();
     vi.useRealTimers();
   });
 
-  describe('obterDicasPorEtapa', () => {
-    it('should return tips for a valid step key', async () => {
-      const responsePromise = firstValueFrom(service.obterDicasPorEtapa('identificacao'));
+  // ==========================================================================
+  // API Integration Tests
+  // ==========================================================================
 
-      vi.advanceTimersByTime(800);
+  describe('API Integration', () => {
+    it('should call API with correct URL for step', () => {
+      service.obterDicasPorEtapa('taxas').subscribe();
 
-      const response = await responsePromise;
-
-      expect(response).toBeDefined();
-      expect(response.dicas.length).toBeGreaterThan(0);
-      expect(response.temMaisDicas).toBe(false);
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      expect(req.request.method).toBe('GET');
+      req.flush(mockApiResponse);
     });
 
-    it('should return empty array for unknown step key', async () => {
-      const responsePromise = firstValueFrom(service.obterDicasPorEtapa('unknown-step'));
+    it('should map step ID correctly to API etapa (taxas → 5)', () => {
+      service.obterDicasPorEtapa('taxas').subscribe();
 
-      vi.advanceTimersByTime(800);
-
-      const response = await responsePromise;
-
-      expect(response).toBeDefined();
-      expect(response.dicas).toEqual([]);
-      expect(response.temMaisDicas).toBe(false);
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
     });
 
-    it('should return tips sorted by relevancia descending', async () => {
-      const responsePromise = firstValueFrom(service.obterDicasPorEtapa('taxas'));
+    it('should map step ID correctly to API etapa (identificacao → 1)', () => {
+      service.obterDicasPorEtapa('identificacao').subscribe();
 
-      vi.advanceTimersByTime(800);
-
-      const response = await responsePromise;
-
-      expect(response).toBeDefined();
-      expect(response.dicas.length).toBeGreaterThan(1);
-
-      // Verify descending order
-      const relevancias = response.dicas.map((d) => d.relevancia);
-      for (let i = 1; i < relevancias.length; i++) {
-        expect(relevancias[i - 1]).toBeGreaterThanOrEqual(relevancias[i]);
-      }
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/1`);
+      req.flush(mockApiResponse);
     });
 
-    it('should simulate ~800ms delay', async () => {
-      let completed = false;
+    it('should map step ID correctly to API etapa (classificacao → 2)', () => {
+      service.obterDicasPorEtapa('classificacao').subscribe();
 
-      service.obterDicasPorEtapa('identificacao').subscribe(() => {
-        completed = true;
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/2`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (caracteristicas → 3)', () => {
+      service.obterDicasPorEtapa('caracteristicas').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/3`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (parametros-cota → 4)', () => {
+      service.obterDicasPorEtapa('parametros-cota').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/4`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (prazos → 6)', () => {
+      service.obterDicasPorEtapa('prazos').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/6`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (classes → 7)', () => {
+      service.obterDicasPorEtapa('classes').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/7`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (revisao → 8)', () => {
+      service.obterDicasPorEtapa('revisao').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/8`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map response fields correctly (id, tipo, titulo, conteudo)', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
+
+      expect(result.dicas[0].id).toBe('tip-1');
+      expect(result.dicas[0].tipo).toBe('referencia');
+      expect(result.dicas[0].titulo).toBe('Test Tip 1');
+      expect(result.dicas[0].conteudo).toBe('Test content 1');
+    });
+
+    it('should map fonte when present in API response', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
+
+      expect(result.dicas[0].fonte).toBeDefined();
+      expect(result.dicas[0].fonte.documento).toBe('Test Document');
+      expect(result.dicas[0].fonte.secao).toBe('Section 1');
+      expect(result.dicas[0].fonte.dataAtualizacao).toBe('2024-01-15');
+    });
+
+    it('should map fonte as undefined when absent in API response', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
+
+      expect(result.dicas[1].fonte).toBeUndefined();
+    });
+
+    it('should map tipo correctly (string → enum)', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush({
+        dicas: [
+          { id: '1', tipo: 'referencia', titulo: 't', conteudo: 'c', relevancia: 0.5 },
+          { id: '2', tipo: 'sugestao', titulo: 't', conteudo: 'c', relevancia: 0.5 },
+          { id: '3', tipo: 'alerta', titulo: 't', conteudo: 'c', relevancia: 0.5 },
+          { id: '4', tipo: 'informacao', titulo: 't', conteudo: 'c', relevancia: 0.5 },
+          { id: '5', tipo: 'invalid-type', titulo: 't', conteudo: 'c', relevancia: 0.5 },
+        ],
+        temMaisDicas: false,
       });
 
-      // Should not be completed immediately
+      expect(result.dicas[0].tipo).toBe('referencia');
+      expect(result.dicas[1].tipo).toBe('sugestao');
+      expect(result.dicas[2].tipo).toBe('alerta');
+      expect(result.dicas[3].tipo).toBe('informacao');
+      expect(result.dicas[4].tipo).toBe('informacao'); // Invalid type defaults to 'informacao'
+    });
+  });
+
+  // ==========================================================================
+  // Caching Tests
+  // ==========================================================================
+
+  describe('Caching', () => {
+    it('should return cached response for repeated requests to same step (1 API call)', () => {
+      // First request
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
+
+      // Second request - should use cache
+      service.obterDicasPorEtapa('taxas').subscribe();
+
+      // No additional HTTP request should be made
+      httpMock.expectNone(`${API_BASE}/dicas/etapa/5`);
+    });
+
+    it('should make new API call for different steps', () => {
+      // First step
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush(mockApiResponse);
+
+      // Different step
+      service.obterDicasPorEtapa('prazos').subscribe();
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/6`);
+      req2.flush(mockApiResponse);
+    });
+
+    it('should invalidate cache and force new call after limparCache()', () => {
+      // First request
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush(mockApiResponse);
+
+      // Clear cache
+      service.limparCache();
+
+      // Second request - should make new API call
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush(mockApiResponse);
+    });
+
+    it('should expire cache after TTL (5 minutes)', () => {
+      // First request
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush(mockApiResponse);
+
+      // Advance time past TTL (5 minutes + 1ms)
+      vi.advanceTimersByTime(5 * 60 * 1000 + 1);
+
+      // Second request - should make new API call due to expired cache
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush(mockApiResponse);
+    });
+
+    it('should not expire cache before TTL', () => {
+      // First request
+      service.obterDicasPorEtapa('taxas').subscribe();
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush(mockApiResponse);
+
+      // Advance time but stay within TTL (4 minutes 59 seconds)
+      vi.advanceTimersByTime(4 * 60 * 1000 + 59 * 1000);
+
+      // Second request - should use cache
+      service.obterDicasPorEtapa('taxas').subscribe();
+
+      // No additional HTTP request should be made
+      httpMock.expectNone(`${API_BASE}/dicas/etapa/5`);
+    });
+  });
+
+  // ==========================================================================
+  // Retry Logic Tests
+  // ==========================================================================
+
+  describe('Retry Logic', () => {
+    it('should retry with exponential backoff on 5xx error (1s, 2s, 4s)', () => {
+      let completed = false;
+      service.obterDicasPorEtapa('taxas').subscribe(() => (completed = true));
+
+      // First request - returns 500
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
       expect(completed).toBe(false);
 
-      // Should not be completed at 700ms
-      vi.advanceTimersByTime(700);
+      // Wait 1s for first retry
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
       expect(completed).toBe(false);
 
-      // Should be completed at 800ms
-      vi.advanceTimersByTime(100);
+      // Wait 2s for second retry
+      vi.advanceTimersByTime(2000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+      expect(completed).toBe(false);
+
+      // Wait 4s for third retry
+      vi.advanceTimersByTime(4000);
+      const req4 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req4.flush(mockApiResponse);
       expect(completed).toBe(true);
     });
 
-    it('should return tips for all wizard step keys', async () => {
-      const stepKeys = [
-        'identificacao',
-        'classificacao',
-        'caracteristicas',
-        'parametrosCota',
-        'taxas',
-        'prazos',
-        'classes',
-        'parametrosFidc',
-        'vinculos',
-        'documentos',
-        'revisao',
-      ];
+    it('should retry maximum 3 times before final failure', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      for (const stepKey of stepKeys) {
-        const responsePromise = firstValueFrom(service.obterDicasPorEtapa(stepKey));
+      // Initial request + 3 retries = 4 total requests
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-        vi.advanceTimersByTime(800);
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-        const response = await responsePromise;
+      vi.advanceTimersByTime(2000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-        expect(response).toBeDefined();
-        expect(Array.isArray(response.dicas)).toBe(true);
-      }
-    });
-  });
+      vi.advanceTimersByTime(4000);
+      const req4 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req4.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-  describe('obterDicasPorCampo', () => {
-    it('should filter tips by campo', async () => {
-      const responsePromise = firstValueFrom(
-        service.obterDicasPorCampo('taxas', 'taxaPerformance')
-      );
-
-      vi.advanceTimersByTime(800);
-
-      const response = await responsePromise;
-
-      expect(response).toBeDefined();
-      expect(response.dicas.length).toBeGreaterThan(0);
-
-      // All returned tips should relate to taxaPerformance
-      for (const dica of response.dicas) {
-        expect(dica.camposRelacionados).toContain('taxaPerformance');
-      }
+      // After all retries exhausted, should return empty response
+      expect(result).toEqual({ dicas: [], temMaisDicas: false });
     });
 
-    it('should return empty array when no tips match campo', async () => {
-      const responsePromise = firstValueFrom(
-        service.obterDicasPorCampo('taxas', 'campoInexistente')
-      );
+    it('should return empty response after retry exhaustion', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      vi.advanceTimersByTime(800);
+      // Exhaust all retries
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-      const response = await responsePromise;
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
-      expect(response).toBeDefined();
-      expect(response.dicas).toEqual([]);
+      vi.advanceTimersByTime(2000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(4000);
+      const req4 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req4.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      expect(result).toEqual({ dicas: [], temMaisDicas: false });
     });
 
-    it('should return empty array for unknown step key', async () => {
-      const responsePromise = firstValueFrom(
-        service.obterDicasPorCampo('unknown-step', 'campo')
-      );
+    it('should NOT retry on 4xx error', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      vi.advanceTimersByTime(800);
+      // 400 error - should not retry
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush('Bad Request', { status: 400, statusText: 'Bad Request' });
 
-      const response = await responsePromise;
+      // Advance time - no retry should occur
+      vi.advanceTimersByTime(5000);
 
-      expect(response).toBeDefined();
-      expect(response.dicas).toEqual([]);
+      // No additional requests
+      httpMock.expectNone(`${API_BASE}/dicas/etapa/5`);
+
+      // Should return empty response immediately
+      expect(result).toEqual({ dicas: [], temMaisDicas: false });
     });
 
-    it('should simulate ~800ms delay', async () => {
+    it('should retry on network error (status 0)', () => {
       let completed = false;
+      service.obterDicasPorEtapa('taxas').subscribe(() => (completed = true));
 
-      service.obterDicasPorCampo('taxas', 'taxaAdministracao').subscribe(() => {
-        completed = true;
-      });
-
+      // Network error
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.error(new ProgressEvent('error'), { status: 0, statusText: 'Network Error' });
       expect(completed).toBe(false);
-      vi.advanceTimersByTime(800);
+
+      // Wait for retry
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush(mockApiResponse);
       expect(completed).toBe(true);
     });
   });
 
-  describe('obterTodasDicas', () => {
-    it('should return all tips organized by step key', async () => {
-      const resultPromise = firstValueFrom(service.obterTodasDicas());
+  // ==========================================================================
+  // Error Handling Tests
+  // ==========================================================================
 
-      vi.advanceTimersByTime(800);
+  describe('Error Handling', () => {
+    it('should return empty response on API error (never throws)', () => {
+      let result: any;
+      let error: any;
 
-      const result = await resultPromise;
-
-      expect(result).toBeDefined();
-      expect(typeof result).toBe('object');
-      expect(Object.keys(result).length).toBeGreaterThan(0);
-
-      // Check some expected keys
-      expect(result['identificacao']).toBeDefined();
-      expect(result['taxas']).toBeDefined();
-      expect(result['revisao']).toBeDefined();
-    });
-
-    it('should simulate ~800ms delay', async () => {
-      let completed = false;
-
-      service.obterTodasDicas().subscribe(() => {
-        completed = true;
+      service.obterDicasPorEtapa('taxas').subscribe({
+        next: (r) => (result = r),
+        error: (e) => (error = e),
       });
 
-      expect(completed).toBe(false);
-      vi.advanceTimersByTime(800);
+      // Exhaust retries
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(2000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(4000);
+      const req4 = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req4.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Should have result, not error
+      expect(result).toEqual({ dicas: [], temMaisDicas: false });
+      expect(error).toBeUndefined();
+    });
+
+    it('should return of(undefined) on feedback error (never fails)', () => {
+      let completed = false;
+      let error: any;
+
+      service.registrarFeedback('tip-1', true).subscribe({
+        next: () => (completed = true),
+        error: (e) => (error = e),
+      });
+
+      // Feedback error
+      const req = httpMock.expectOne(`${API_BASE}/feedback`);
+      req.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
       expect(completed).toBe(true);
+      expect(error).toBeUndefined();
     });
   });
 
-  describe('Dica structure', () => {
-    it('should return dicas with required fields', async () => {
-      const responsePromise = firstValueFrom(service.obterDicasPorEtapa('taxas'));
+  // ==========================================================================
+  // Data Mapping Tests
+  // ==========================================================================
 
-      vi.advanceTimersByTime(800);
+  describe('Data Mapping', () => {
+    it('should map camposRelacionados as empty array when absent', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      const response = await responsePromise;
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush({
+        dicas: [{ id: '1', tipo: 'info', titulo: 't', conteudo: 'c', relevancia: 0.5 }],
+        temMaisDicas: false,
+      });
 
-      expect(response).toBeDefined();
-      expect(response.dicas.length).toBeGreaterThan(0);
-
-      const dica = response.dicas[0];
-
-      // Required fields
-      expect(dica.id).toBeDefined();
-      expect(typeof dica.id).toBe('string');
-      expect(dica.tipo).toMatch(/^(referencia|sugestao|alerta|informacao)$/);
-      expect(dica.titulo).toBeDefined();
-      expect(typeof dica.titulo).toBe('string');
-      expect(dica.conteudo).toBeDefined();
-      expect(typeof dica.conteudo).toBe('string');
-      expect(typeof dica.relevancia).toBe('number');
-      expect(dica.relevancia).toBeGreaterThanOrEqual(0);
-      expect(dica.relevancia).toBeLessThanOrEqual(1);
-      expect(Array.isArray(dica.camposRelacionados)).toBe(true);
+      expect(result.dicas[0].camposRelacionados).toEqual([]);
     });
 
-    it('should include fonte for regulatory tips', async () => {
-      const responsePromise = firstValueFrom(service.obterDicasPorEtapa('taxas'));
+    it('should map relevancia correctly', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      vi.advanceTimersByTime(800);
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush(mockApiResponse);
 
-      const response = await responsePromise;
-
-      // Find a tip with fonte
-      const tipWithFonte = response.dicas.find((d) => d.fonte);
-
-      expect(tipWithFonte).toBeDefined();
-      expect(tipWithFonte!.fonte!.documento).toBeDefined();
-      expect(tipWithFonte!.fonte!.dataAtualizacao).toBeDefined();
+      expect(result.dicas[0].relevancia).toBe(0.95);
+      expect(result.dicas[1].relevancia).toBe(0.85);
     });
 
-    it('should include variety of tip types', async () => {
-      const allTipsPromise = firstValueFrom(service.obterTodasDicas());
+    it('should map temMaisDicas correctly', () => {
+      let result: any;
+      service.obterDicasPorEtapa('taxas').subscribe((r) => (result = r));
 
-      vi.advanceTimersByTime(800);
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      req.flush({ ...mockApiResponse, temMaisDicas: true });
 
-      const allTips = await allTipsPromise;
-      const allDicas = Object.values(allTips).flat();
-      const tipos = new Set(allDicas.map((d) => d.tipo));
-
-      // Should have multiple types
-      expect(tipos.size).toBeGreaterThan(1);
-
-      // Should include these types
-      expect(tipos.has('referencia')).toBe(true);
-      expect(tipos.has('sugestao')).toBe(true);
-      expect(tipos.has('alerta')).toBe(true);
+      expect(result.temMaisDicas).toBe(true);
     });
   });
 
-  describe('Immutability', () => {
-    it('should not mutate original data when sorting', async () => {
-      // Get tips twice
-      const response1Promise = firstValueFrom(service.obterDicasPorEtapa('taxas'));
-      vi.advanceTimersByTime(800);
-      const response1 = await response1Promise;
+  // ==========================================================================
+  // Contextual Tips Tests
+  // ==========================================================================
 
-      const response2Promise = firstValueFrom(service.obterDicasPorEtapa('taxas'));
-      vi.advanceTimersByTime(800);
-      const response2 = await response2Promise;
+  describe('obterDicasContextuais', () => {
+    it('should call POST endpoint with context', () => {
+      service
+        .obterDicasContextuais('taxas', {
+          tipoFundo: 'FIM',
+          classificacaoCvm: 'Multimercado',
+          publicoAlvo: 'Qualificado',
+          campoAtivo: 'taxaPerformance',
+        })
+        .subscribe();
 
-      // Both should have same content
-      expect(response1.dicas.length).toBe(response2.dicas.length);
-      expect(response1.dicas.map((d) => d.id)).toEqual(
-        response2.dicas.map((d) => d.id)
-      );
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        etapa: 5,
+        tipoFundo: 'FIM',
+        classificacaoCvm: 'Multimercado',
+        publicoAlvo: 'Qualificado',
+        contextoFormulario: undefined,
+        campoAtivo: 'taxaPerformance',
+      });
+      req.flush(mockApiResponse);
+    });
+
+    it('should NOT use cache for contextual requests', () => {
+      // First request
+      service.obterDicasContextuais('taxas', { tipoFundo: 'FIM' }).subscribe();
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req1.flush(mockApiResponse);
+
+      // Second request - should make new API call (no cache)
+      service.obterDicasContextuais('taxas', { tipoFundo: 'FIM' }).subscribe();
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req2.flush(mockApiResponse);
+    });
+  });
+
+  // ==========================================================================
+  // Feedback Tests
+  // ==========================================================================
+
+  describe('registrarFeedback', () => {
+    it('should call POST endpoint with correct payload', () => {
+      service
+        .registrarFeedback('tip-1', true, {
+          etapa: 5,
+          tipoFundo: 'FIM',
+        })
+        .subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/feedback`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        dicaId: 'tip-1',
+        util: true,
+        contexto: {
+          etapa: 5,
+          tipoFundo: 'FIM',
+        },
+      });
+      req.flush(null);
+    });
+
+    it('should call POST with util=false for negative feedback', () => {
+      service.registrarFeedback('tip-1', false).subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/feedback`);
+      expect(req.request.body.util).toBe(false);
+      req.flush(null);
+    });
+
+    it('should handle optional contexto', () => {
+      service.registrarFeedback('tip-1', true).subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/feedback`);
+      expect(req.request.body.contexto).toBeUndefined();
+      req.flush(null);
     });
   });
 });

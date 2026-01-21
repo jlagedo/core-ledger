@@ -1,268 +1,111 @@
 /**
  * Assistente de Dicas Service
  *
- * Provides contextual tips for each wizard step.
- * MVP implementation with static, hardcoded tips.
- * Future versions will integrate with backend AI service.
+ * Provides contextual tips for each wizard step via backend API integration.
+ * Implements retry logic with exponential backoff, caching, and graceful error handling.
  */
 
-import { Injectable } from '@angular/core';
-import { Observable, of, delay, map } from 'rxjs';
-import { Dica, DicasResponse } from '../models/assistente.model';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, of, timer, throwError, catchError, map, retry, shareReplay, switchMap, tap } from 'rxjs';
+import { Dica, DicasResponse, TipoDica, FonteDica, FeedbackType } from '../models/assistente.model';
+import { WizardStepId } from '../models/wizard.model';
 
-/** Simulated network delay in milliseconds */
-const SIMULATED_DELAY_MS = 800;
+// =============================================================================
+// API DTOs (matching backend contracts)
+// =============================================================================
 
-/**
- * Static tips data organized by wizard step key.
- * Tips are sorted by relevancia (highest first) when returned.
- */
-const STATIC_TIPS: Record<string, Dica[]> = {
-  identificacao: [
-    {
-      id: 'identificacao-nome-1',
-      tipo: 'referencia',
-      titulo: 'Nomenclatura do Fundo',
-      conteudo:
-        'O nome do fundo deve seguir o padrão ANBIMA: **[Gestor] [Estratégia] [Classe] FI/FIC**. ' +
-        'Exemplo: "XYZ Capital Multimercado Long Biased FIM".',
-      fonte: {
-        documento: 'Código ANBIMA de Regulação e Melhores Práticas',
-        secao: 'Capítulo II - Denominação',
-        dataAtualizacao: '2024-01-15',
-      },
-      relevancia: 0.95,
-      camposRelacionados: ['nome', 'nomeFantasia'],
-    },
-    {
-      id: 'identificacao-cnpj-1',
-      tipo: 'alerta',
-      titulo: 'Validação de CNPJ',
-      conteudo:
-        'O CNPJ informado será validado junto à base da Receita Federal. ' +
-        'Certifique-se de que o fundo já possui **CNPJ ativo** antes de prosseguir.',
-      relevancia: 0.9,
-      camposRelacionados: ['cnpj'],
-    },
-  ],
+/** Request DTO for obterDicas endpoint */
+interface ApiDicasRequest {
+  etapa: number;
+  tipoFundo?: string;
+  classificacaoCvm?: string;
+  publicoAlvo?: string;
+  contextoFormulario?: Record<string, unknown>;
+  campoAtivo?: string;
+}
 
-  classificacao: [
-    {
-      id: 'classificacao-cvm-1',
-      tipo: 'referencia',
-      titulo: 'Classificação CVM 175',
-      conteudo:
-        'A Resolução CVM 175 define as categorias de fundos: **Renda Fixa, Ações, Multimercado, Cambial e Previdência**. ' +
-        'A classificação determina as regras de composição da carteira.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Anexo Normativo I',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.95,
-      camposRelacionados: ['classificacaoCvm', 'tipoFundo'],
-    },
-    {
-      id: 'classificacao-anbima-1',
-      tipo: 'sugestao',
-      titulo: 'Classificação ANBIMA',
-      conteudo:
-        'A classificação ANBIMA é mais granular que a CVM. ' +
-        'Selecione a categoria que melhor reflete a **estratégia de investimento** do fundo para facilitar a comparação com peers.',
-      fonte: {
-        documento: 'Diretrizes ANBIMA de Classificação de Fundos',
-        dataAtualizacao: '2024-06-01',
-      },
-      relevancia: 0.85,
-      camposRelacionados: ['classificacaoAnbima', 'subclassificacaoAnbima'],
-    },
-  ],
+/** Response DTO from API */
+interface ApiDicasResponse {
+  dicas: ApiDicaDto[];
+  temMaisDicas: boolean;
+  cacheKey?: string;
+}
 
-  caracteristicas: [
-    {
-      id: 'caracteristicas-publico-1',
-      tipo: 'alerta',
-      titulo: 'Público Alvo e Adequação',
-      conteudo:
-        'A definição do público alvo impacta diretamente nos **requisitos de suitability**. ' +
-        'Fundos para investidores qualificados ou profissionais possuem regras diferenciadas de divulgação.',
-      fonte: {
-        documento: 'Resolução CVM 30',
-        secao: 'Art. 9º - Adequação do Investimento',
-        dataAtualizacao: '2023-05-15',
-      },
-      relevancia: 0.9,
-      camposRelacionados: ['publicoAlvo', 'tipoInvestidor'],
-    },
-  ],
+/** Dica DTO from API */
+interface ApiDicaDto {
+  id: string;
+  tipo: string;
+  titulo: string;
+  conteudo: string;
+  fonte?: ApiFonteDicaDto;
+  relevancia: number;
+  camposRelacionados?: string[];
+}
 
-  parametrosCota: [
-    {
-      id: 'parametrosCota-abertura-1',
-      tipo: 'informacao',
-      titulo: 'Cota de Abertura vs Fechamento',
-      conteudo:
-        'Fundos com **cota de abertura** (D+0) permitem resgate com valor conhecido no momento da solicitação. ' +
-        'Fundos com cota de **fechamento** (D+1) calculam o valor após o encerramento do mercado.',
-      relevancia: 0.85,
-      camposRelacionados: ['tipoCota', 'horaCotizacao'],
-    },
-  ],
+/** Fonte DTO from API */
+interface ApiFonteDicaDto {
+  documento: string;
+  secao?: string;
+  dataAtualizacao?: string;
+}
 
-  taxas: [
-    {
-      id: 'taxas-admin-1',
-      tipo: 'referencia',
-      titulo: 'Taxa de Administração',
-      conteudo:
-        'A taxa de administração deve ser expressa em **% ao ano sobre o PL médio**. ' +
-        'Inclui remuneração do administrador, gestor, custodiante e distribuidor.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Art. 91 - Encargos do Fundo',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.95,
-      camposRelacionados: ['taxaAdministracao', 'taxaAdministracaoMaxima'],
-    },
-    {
-      id: 'taxas-performance-1',
-      tipo: 'sugestao',
-      titulo: 'Taxa de Performance com HWM',
-      conteudo:
-        'Recomenda-se utilizar **High Water Mark (HWM)** para cálculo de performance. ' +
-        'Isso garante que o gestor só receba performance sobre ganhos que excedam o pico histórico.',
-      fonte: {
-        documento: 'Código ANBIMA de Regulação e Melhores Práticas',
-        secao: 'Capítulo V - Taxa de Performance',
-        dataAtualizacao: '2024-01-15',
-      },
-      relevancia: 0.9,
-      camposRelacionados: ['taxaPerformance', 'possuiHWM', 'benchmark'],
-    },
-    {
-      id: 'taxas-performance-2',
-      tipo: 'alerta',
-      titulo: 'Linha d\'Água e Benchmark',
-      conteudo:
-        'A taxa de performance só pode ser cobrada sobre o que exceder o **benchmark** definido. ' +
-        'A linha d\'água (HWM) deve ser aplicada individualmente por cotista.',
-      relevancia: 0.85,
-      camposRelacionados: ['taxaPerformance', 'benchmark', 'metodologiaHWM'],
-    },
-  ],
+/** Feedback request DTO */
+interface ApiFeedbackRequest {
+  dicaId: string;
+  util: boolean;
+  contexto?: {
+    etapa?: number;
+    tipoFundo?: string;
+    campoAtivo?: string;
+  };
+}
 
-  prazos: [
-    {
-      id: 'prazos-cotizacao-1',
-      tipo: 'informacao',
-      titulo: 'Prazos de Cotização',
-      conteudo:
-        'O prazo de cotização define quando o valor da cota será calculado para a operação. ' +
-        '**D+0** significa cotização no mesmo dia; **D+1** no dia útil seguinte.',
-      relevancia: 0.9,
-      camposRelacionados: ['prazoCotizacaoAplicacao', 'prazoCotizacaoResgate'],
-    },
-    {
-      id: 'prazos-carencia-1',
-      tipo: 'alerta',
-      titulo: 'Carência e Lock-up',
-      conteudo:
-        'Fundos com **carência** impedem resgates durante o período definido. ' +
-        'Já o **lock-up** permite resgates antecipados com penalidade. Informe claramente no regulamento.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Art. 37 - Carência',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.85,
-      camposRelacionados: ['possuiCarencia', 'diasCarencia', 'possuiLockup'],
-    },
-  ],
+// =============================================================================
+// Constants
+// =============================================================================
 
-  classes: [
-    {
-      id: 'classes-cvm175-1',
-      tipo: 'referencia',
-      titulo: 'Classes de Cotas CVM 175',
-      conteudo:
-        'A CVM 175 permite a criação de **múltiplas classes de cotas** com taxas e prazos diferenciados. ' +
-        'Cada classe deve ter seu próprio regulamento anexo com as condições específicas.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Art. 15 - Classes de Cotas',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.95,
-      camposRelacionados: ['classes', 'nomeClasse', 'taxaClasse'],
-    },
-  ],
+/** API base path */
+const API_BASE = '/api/v1/assistente';
 
-  parametrosFidc: [
-    {
-      id: 'parametrosFidc-cessao-1',
-      tipo: 'referencia',
-      titulo: 'Critérios de Elegibilidade',
-      conteudo:
-        'Defina claramente os **critérios de elegibilidade** dos direitos creditórios. ' +
-        'Inclua prazo máximo, rating mínimo e concentração por cedente.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Anexo Normativo II - FIDC',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.9,
-      camposRelacionados: ['criteriosElegibilidade', 'tipoRecebivel'],
-    },
-  ],
+/** Cache TTL in milliseconds (5 minutes) */
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
-  vinculos: [
-    {
-      id: 'vinculos-master-1',
-      tipo: 'informacao',
-      titulo: 'Estrutura Master-Feeder',
-      conteudo:
-        'Na estrutura **master-feeder**, o fundo feeder aplica seus recursos exclusivamente no fundo master. ' +
-        'As taxas devem ser consolidadas para evitar dupla cobrança.',
-      relevancia: 0.85,
-      camposRelacionados: ['tipoVinculo', 'fundoMaster', 'percentualAlocacao'],
-    },
-  ],
+/** Retry delays in milliseconds [1s, 2s, 4s] */
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
 
-  documentos: [
-    {
-      id: 'documentos-regulamento-1',
-      tipo: 'alerta',
-      titulo: 'Regulamento Atualizado',
-      conteudo:
-        'O regulamento deve estar **atualizado conforme CVM 175**. ' +
-        'Verifique se todas as cláusulas obrigatórias estão presentes antes do upload.',
-      fonte: {
-        documento: 'Resolução CVM 175',
-        secao: 'Art. 8º - Regulamento',
-        dataAtualizacao: '2023-10-02',
-      },
-      relevancia: 0.95,
-      camposRelacionados: ['regulamento', 'dataRegulamento'],
-    },
-  ],
+/** Maximum number of retries */
+const MAX_RETRIES = 3;
 
-  revisao: [
-    {
-      id: 'revisao-final-1',
-      tipo: 'sugestao',
-      titulo: 'Revisão Final',
-      conteudo:
-        'Antes de submeter, verifique se todos os campos obrigatórios estão preenchidos. ' +
-        'Confira especialmente: **CNPJ, classificações, taxas e prazos**.',
-      relevancia: 0.9,
-      camposRelacionados: [],
-    },
-  ],
+/** Step ID to API Etapa mapping */
+const STEP_TO_ETAPA: Record<string, number> = {
+  identificacao: 1,
+  classificacao: 2,
+  caracteristicas: 3,
+  'parametros-cota': 4,
+  taxas: 5,
+  prazos: 6,
+  classes: 7,
+  revisao: 8,
 };
 
+// =============================================================================
+// Service
+// =============================================================================
+
+interface CacheEntry {
+  observable: Observable<DicasResponse>;
+  timestamp: number;
+}
+
 /**
- * Service that provides contextual tips for wizard steps.
+ * Service that provides contextual tips for wizard steps via backend API.
+ *
+ * Features:
+ * - Retry logic with exponential backoff (1s, 2s, 4s)
+ * - Cache with 5-minute TTL using shareReplay(1)
+ * - Graceful error handling (never throws, returns empty response)
+ * - Step ID to API etapa mapping
  *
  * @example
  * ```typescript
@@ -273,70 +116,233 @@ const STATIC_TIPS: Record<string, Dica[]> = {
  *   console.log(response.dicas); // Tips sorted by relevancia
  * });
  *
- * // Get tips filtered by field
- * assistente.obterDicasPorCampo('taxas', 'taxaPerformance').subscribe(response => {
- *   console.log(response.dicas); // Tips related to taxaPerformance
- * });
+ * // Submit feedback
+ * assistente.registrarFeedback('dica-123', true).subscribe();
  * ```
  */
 @Injectable({ providedIn: 'root' })
 export class AssistenteService {
+  private readonly http = inject(HttpClient);
+
+  /** Cache storage: Map of step key to cached observable with timestamp */
+  private readonly cache = new Map<string, CacheEntry>();
+
   /**
    * Get tips for a specific wizard step.
-   * Returns tips sorted by relevancia (highest first).
+   * Returns cached response if available and not expired.
+   * Implements retry logic with exponential backoff.
    *
    * @param stepKey - The wizard step key (e.g., 'identificacao', 'taxas')
-   * @returns Observable with simulated 800ms delay
+   * @returns Observable with tips, never throws
    */
   obterDicasPorEtapa(stepKey: string): Observable<DicasResponse> {
-    const dicas = this.getDicasForStep(stepKey);
-    return this.createDelayedResponse(dicas);
+    const etapa = this.mapStepKeyToEtapa(stepKey);
+    const cacheKey = `etapa-${etapa}`;
+
+    // Check cache
+    const cached = this.cache.get(cacheKey);
+    if (cached && this.isCacheValid(cached)) {
+      return cached.observable;
+    }
+
+    // Create new request with retry and caching
+    const observable = this.http
+      .get<ApiDicasResponse>(`${API_BASE}/dicas/etapa/${etapa}`)
+      .pipe(
+        this.retryWithBackoff(),
+        map((response) => this.mapApiResponse(response)),
+        catchError((error) => this.handleError(error)),
+        shareReplay(1)
+      );
+
+    // Store in cache
+    this.cache.set(cacheKey, {
+      observable,
+      timestamp: Date.now(),
+    });
+
+    return observable;
   }
 
   /**
-   * Get tips for a specific field within a step.
-   * Filters tips by camposRelacionados.
+   * Get tips with full context (form data, active field, etc.).
+   * Does NOT use cache since context is dynamic.
+   * Implements retry logic with exponential backoff.
    *
    * @param stepKey - The wizard step key
-   * @param campo - The field name to filter by
-   * @returns Observable with simulated 800ms delay
+   * @param contexto - Additional context for filtering tips
+   * @returns Observable with tips, never throws
    */
-  obterDicasPorCampo(stepKey: string, campo: string): Observable<DicasResponse> {
-    const allDicas = this.getDicasForStep(stepKey);
-    const filteredDicas = allDicas.filter((dica) =>
-      dica.camposRelacionados.includes(campo)
+  obterDicasContextuais(
+    stepKey: string,
+    contexto: {
+      tipoFundo?: string;
+      classificacaoCvm?: string;
+      publicoAlvo?: string;
+      contextoFormulario?: Record<string, unknown>;
+      campoAtivo?: string;
+    }
+  ): Observable<DicasResponse> {
+    const request: ApiDicasRequest = {
+      etapa: this.mapStepKeyToEtapa(stepKey),
+      tipoFundo: contexto.tipoFundo,
+      classificacaoCvm: contexto.classificacaoCvm,
+      publicoAlvo: contexto.publicoAlvo,
+      contextoFormulario: contexto.contextoFormulario,
+      campoAtivo: contexto.campoAtivo,
+    };
+
+    return this.http.post<ApiDicasResponse>(`${API_BASE}/dicas`, request).pipe(
+      this.retryWithBackoff(),
+      map((response) => this.mapApiResponse(response)),
+      catchError((error) => this.handleError(error))
     );
-    return this.createDelayedResponse(filteredDicas);
   }
 
   /**
-   * Get all tips for all steps.
-   * Useful for debugging and testing.
+   * Submit feedback for a tip.
+   * Never throws - logs warning on error.
    *
-   * @returns Observable with all tips organized by step key
+   * @param dicaId - The tip ID
+   * @param util - Whether the tip was useful
+   * @param contexto - Optional context for the feedback
+   * @returns Observable that completes without value
    */
-  obterTodasDicas(): Observable<Record<string, Dica[]>> {
-    return of(STATIC_TIPS).pipe(delay(SIMULATED_DELAY_MS));
-  }
+  registrarFeedback(
+    dicaId: string,
+    util: boolean,
+    contexto?: {
+      etapa?: number;
+      tipoFundo?: string;
+      campoAtivo?: string;
+    }
+  ): Observable<void> {
+    const request: ApiFeedbackRequest = {
+      dicaId,
+      util,
+      contexto,
+    };
 
-  /**
-   * Get tips for a step, sorted by relevancia descending.
-   */
-  private getDicasForStep(stepKey: string): Dica[] {
-    const dicas = STATIC_TIPS[stepKey] ?? [];
-    return [...dicas].sort((a, b) => b.relevancia - a.relevancia);
-  }
-
-  /**
-   * Create a delayed response with the tips.
-   */
-  private createDelayedResponse(dicas: Dica[]): Observable<DicasResponse> {
-    return of(null).pipe(
-      delay(SIMULATED_DELAY_MS),
-      map(() => ({
-        dicas,
-        temMaisDicas: false, // Static data, no pagination
-      }))
+    return this.http.post<void>(`${API_BASE}/feedback`, request).pipe(
+      catchError((error) => {
+        console.warn('[AssistenteService] Feedback error (non-fatal):', error);
+        return of(undefined);
+      })
     );
+  }
+
+  /**
+   * Clear all cached responses.
+   * Should be called when forcing a refresh (e.g., retry button).
+   */
+  limparCache(): void {
+    this.cache.clear();
+  }
+
+  // ===========================================================================
+  // Private Methods
+  // ===========================================================================
+
+  /**
+   * Map frontend step key to backend etapa number.
+   * Falls back to 1 for unknown keys.
+   */
+  private mapStepKeyToEtapa(stepKey: string): number {
+    return STEP_TO_ETAPA[stepKey] ?? 1;
+  }
+
+  /**
+   * Check if a cache entry is still valid (not expired).
+   */
+  private isCacheValid(entry: CacheEntry): boolean {
+    return Date.now() - entry.timestamp < CACHE_TTL_MS;
+  }
+
+  /**
+   * Map API response to local model.
+   */
+  private mapApiResponse(response: ApiDicasResponse): DicasResponse {
+    return {
+      dicas: response.dicas.map((dto) => this.mapDicaDto(dto)),
+      temMaisDicas: response.temMaisDicas,
+    };
+  }
+
+  /**
+   * Map API DicaDto to local Dica model.
+   */
+  private mapDicaDto(dto: ApiDicaDto): Dica {
+    return {
+      id: dto.id,
+      tipo: this.mapTipoDica(dto.tipo),
+      titulo: dto.titulo,
+      conteudo: dto.conteudo,
+      fonte: dto.fonte ? this.mapFonteDica(dto.fonte) : undefined,
+      relevancia: dto.relevancia,
+      camposRelacionados: dto.camposRelacionados ?? [],
+    };
+  }
+
+  /**
+   * Map API tipo string to TipoDica enum.
+   */
+  private mapTipoDica(tipo: string): TipoDica {
+    const validTypes: TipoDica[] = ['referencia', 'sugestao', 'alerta', 'informacao'];
+    return validTypes.includes(tipo as TipoDica) ? (tipo as TipoDica) : 'informacao';
+  }
+
+  /**
+   * Map API FonteDicaDto to local FonteDica model.
+   */
+  private mapFonteDica(dto: ApiFonteDicaDto): FonteDica {
+    return {
+      documento: dto.documento,
+      secao: dto.secao,
+      dataAtualizacao: dto.dataAtualizacao ?? '',
+    };
+  }
+
+  /**
+   * RxJS operator for retry with exponential backoff.
+   * Only retries on 5xx errors, network errors (status 0), and timeouts.
+   * Does NOT retry on 4xx errors.
+   */
+  private retryWithBackoff<T>(): (source: Observable<T>) => Observable<T> {
+    return (source: Observable<T>) =>
+      source.pipe(
+        retry({
+          count: MAX_RETRIES,
+          delay: (error: HttpErrorResponse, retryCount: number) => {
+            // Don't retry on 4xx errors (client errors)
+            if (error.status >= 400 && error.status < 500) {
+              return throwError(() => error);
+            }
+
+            // Retry on 5xx (server errors), 0 (network error), or timeout
+            if (retryCount <= MAX_RETRIES) {
+              const delayMs = RETRY_DELAYS_MS[retryCount - 1] ?? RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
+              console.warn(
+                `[AssistenteService] Retry ${retryCount}/${MAX_RETRIES} after ${delayMs}ms for error:`,
+                error.status
+              );
+              return timer(delayMs);
+            }
+
+            return throwError(() => error);
+          },
+        })
+      );
+  }
+
+  /**
+   * Handle API errors gracefully.
+   * Always returns an empty response, never throws.
+   */
+  private handleError(error: unknown): Observable<DicasResponse> {
+    console.error('[AssistenteService] API error (returning empty response):', error);
+    return of({
+      dicas: [],
+      temMaisDicas: false,
+    });
   }
 }
