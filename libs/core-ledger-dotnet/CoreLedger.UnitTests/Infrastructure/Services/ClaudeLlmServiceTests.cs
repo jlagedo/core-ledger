@@ -25,7 +25,7 @@ public class ClaudeLlmServiceTests
         return new ClaudeOptions
         {
             ApiKey = "test-api-key",
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 1024,
             Temperature = 0.7,
             TimeoutSeconds = 30,
@@ -35,6 +35,9 @@ public class ClaudeLlmServiceTests
 
     private ClaudeLlmService CreateService(HttpClient httpClient)
     {
+        // Configure HttpClient like DependencyInjection does
+        httpClient.BaseAddress = new Uri("https://api.anthropic.com/v1/messages");
+
         var options = Options.Create(CreateOptions());
         return new ClaudeLlmService(httpClient, options, _logger);
     }
@@ -56,7 +59,7 @@ public class ClaudeLlmServiceTests
                         "text": "{\"dicas\": [{\"tipo\": \"sugestao\", \"titulo\": \"Dica 1\", \"conteudo\": \"Conteúdo\", \"fonte\": null}]}"
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "stop_reason": "end_turn",
                 "usage": {
                     "input_tokens": 100,
@@ -94,7 +97,7 @@ public class ClaudeLlmServiceTests
                         "text": "{\"DICAS\": [{\"TIPO\": \"alerta\", \"TITULO\": \"Alerta\", \"CONTEUDO\": \"Atenção\", \"FONTE\": \"CVM\"}]}"
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "usage": { "input_tokens": 100, "output_tokens": 50 }
             }
             """;
@@ -131,7 +134,7 @@ public class ClaudeLlmServiceTests
                         "text": "Não consegui gerar JSON válido."
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "usage": { "input_tokens": 100, "output_tokens": 50 }
             }
             """;
@@ -162,7 +165,7 @@ public class ClaudeLlmServiceTests
                         "text": "{\"dicas\": [{\"tipo\": \"sugestao\""
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "usage": { "input_tokens": 100, "output_tokens": 50 }
             }
             """;
@@ -193,7 +196,7 @@ public class ClaudeLlmServiceTests
                         "text": "{json_invalido}"
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "usage": { "input_tokens": 100, "output_tokens": 50 }
             }
             """;
@@ -233,7 +236,7 @@ public class ClaudeLlmServiceTests
                         "text": "Resposta teste"
                     }
                 ],
-                "model": "claude-sonnet-4-20250514",
+                "model": "claude-haiku-4-5-20251001",
                 "usage": { "input_tokens": 150, "output_tokens": 75 }
             }
             """;

@@ -4,10 +4,44 @@
  */
 
 // =============================================================================
+// Wizard Context Types (Slice 12)
+// =============================================================================
+
+/** Step ID string mapping for API */
+export type WizardStepIdString =
+  | 'identificacao'
+  | 'classificacao'
+  | 'caracteristicas'
+  | 'parametros-cota'
+  | 'taxas'
+  | 'prazos'
+  | 'classes'
+  | 'revisao';
+
+/** Wizard context for contextual tips */
+export interface WizardContexto {
+  etapa: number;              // 1-based for API
+  etapaId: WizardStepIdString;
+  tipoFundo?: string;
+  classificacaoCvm?: string;
+  publicoAlvo?: string;
+  valoresFormulario: Record<string, unknown>;
+}
+
+/** Request DTO for obterDicasContextuais endpoint */
+export interface DicasRequest {
+  etapa: number;
+  tipoFundo?: string;
+  classificacaoCvm?: string;
+  publicoAlvo?: string;
+  contextoFormulario: Record<string, unknown>;
+}
+
+// =============================================================================
 // Panel Component States
 // =============================================================================
 
-export type AssistentePanelState = 'loading' | 'success' | 'empty' | 'error';
+export type AssistentePanelState = 'idle' | 'loading' | 'success' | 'empty' | 'error';
 
 export interface AssistentePanelError {
   message: string;
@@ -43,6 +77,7 @@ export interface Dica {
 export interface DicasResponse {
   dicas: Dica[];
   temMaisDicas: boolean;
+  fonte?: 'claude' | 'static';  // Source of tips (AI or static fallback)
 }
 
 // =============================================================================

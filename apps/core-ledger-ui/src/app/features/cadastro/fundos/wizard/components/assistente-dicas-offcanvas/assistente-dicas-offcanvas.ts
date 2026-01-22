@@ -18,6 +18,7 @@ export class AssistenteDicasOffcanvas {
   @Input({ required: true }) state!: AssistentePanelState;
   @Input() error: AssistentePanelError | null = null;
   @Input({ required: true }) dicas!: Dica[];
+  @Input() fonte: 'claude' | 'static' | undefined = undefined;
 
   @Output() retryRequested = new EventEmitter<void>();
   @Output() feedbackSubmitted = new EventEmitter<DicaFeedbackEvent>();

@@ -5,7 +5,7 @@
 | Requisito | Especificação |
 |-----------|---------------|
 | **Provider** | Anthropic Claude API (v1 Messages API) |
-| **Modelo** | `claude-sonnet-4-20250514` (configurável) |
+| **Modelo** | `claude-haiku-4-5-20251001` (configurável) |
 | **Versão API** | `2023-06-01` |
 | **Autenticação** | API Key via header `x-api-key` |
 | **Timeout** | 30 segundos (configurável) |
@@ -75,7 +75,7 @@ public class ClaudeOptions
 {
     public const string Section = "Claude";
     public required string ApiKey { get; init; }
-    public string Model { get; init; } = "claude-sonnet-4-20250514";
+    public string Model { get; init; } = "claude-haiku-4-5-20251001";
     public int MaxTokens { get; init; } = 1024;
     public double Temperature { get; init; } = 0.7;
     public int TimeoutSeconds { get; init; } = 30;
@@ -242,7 +242,7 @@ public class ClaudeOptions
 {
   "Claude": {
     "ApiKey": "${ANTHROPIC_API_KEY}",
-    "Model": "claude-sonnet-4-20250514",
+    "Model": "claude-haiku-4-5-20251001",
     "MaxTokens": 1024,
     "Temperature": 0.7,
     "TimeoutSeconds": 30,

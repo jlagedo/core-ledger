@@ -102,8 +102,8 @@ describe('AssistenteService', () => {
       req.flush(mockApiResponse);
     });
 
-    it('should map step ID correctly to API etapa (parametros-cota → 4)', () => {
-      service.obterDicasPorEtapa('parametros-cota').subscribe();
+    it('should map step ID correctly to API etapa (parametrosCota → 4)', () => {
+      service.obterDicasPorEtapa('parametrosCota').subscribe();
 
       const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/4`);
       req.flush(mockApiResponse);
@@ -123,10 +123,31 @@ describe('AssistenteService', () => {
       req.flush(mockApiResponse);
     });
 
-    it('should map step ID correctly to API etapa (revisao → 8)', () => {
-      service.obterDicasPorEtapa('revisao').subscribe();
+    it('should map step ID correctly to API etapa (parametrosFidc → 8)', () => {
+      service.obterDicasPorEtapa('parametrosFidc').subscribe();
 
       const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/8`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (vinculos → 9)', () => {
+      service.obterDicasPorEtapa('vinculos').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/9`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (documentos → 10)', () => {
+      service.obterDicasPorEtapa('documentos').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/10`);
+      req.flush(mockApiResponse);
+    });
+
+    it('should map step ID correctly to API etapa (revisao → 11)', () => {
+      service.obterDicasPorEtapa('revisao').subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas/etapa/11`);
       req.flush(mockApiResponse);
     });
 
@@ -556,6 +577,149 @@ describe('AssistenteService', () => {
       const req = httpMock.expectOne(`${API_BASE}/feedback`);
       expect(req.request.body.contexto).toBeUndefined();
       req.flush(null);
+    });
+  });
+
+  // ==========================================================================
+  // obterDicasComContexto Tests (Slice 12)
+  // ==========================================================================
+
+  describe('obterDicasComContexto', () => {
+    const mockContexto = {
+      etapa: 5,
+      etapaId: 'taxas' as const,
+      tipoFundo: 'FIM',
+      classificacaoCvm: 'MULTIMERCADO',
+      publicoAlvo: 'QUALIFICADO',
+      valoresFormulario: { taxaAdministracao: 1.5 },
+    };
+
+    it('should send all context fields in request', () => {
+      service.obterDicasComContexto(mockContexto).subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        etapa: 5,
+        tipoFundo: 'FIM',
+        classificacaoCvm: 'MULTIMERCADO',
+        publicoAlvo: 'QUALIFICADO',
+        contextoFormulario: { taxaAdministracao: 1.5 },
+      });
+      req.flush(mockApiResponse);
+    });
+
+    it('should include etapa, tipoFundo, classificacaoCvm, publicoAlvo, contextoFormulario in request', () => {
+      service.obterDicasComContexto(mockContexto).subscribe();
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      const body = req.request.body;
+      expect(body.etapa).toBe(5);
+      expect(body.tipoFundo).toBe('FIM');
+      expect(body.classificacaoCvm).toBe('MULTIMERCADO');
+      expect(body.publicoAlvo).toBe('QUALIFICADO');
+      expect(body.contextoFormulario).toEqual({ taxaAdministracao: 1.5 });
+      req.flush(mockApiResponse);
+    });
+
+    it('should retry 2x with 1s delay on API failure', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      // First request - returns 500
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Wait 1s for first retry
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Wait 1s for second retry
+      vi.advanceTimersByTime(1000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req3.flush(mockApiResponse);
+
+      expect(result.fonte).toBe('claude');
+    });
+
+    it('should fallback to obterDicasPorEtapa after retry failure', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      // First request - returns 500
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Wait 1s for first retry
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Wait 1s for second retry
+      vi.advanceTimersByTime(1000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Should now call fallback (obterDicasPorEtapa)
+      const fallbackReq = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      fallbackReq.flush(mockApiResponse);
+
+      expect(result.fonte).toBe('static');
+    });
+
+    it('should return static tips from fallback', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      // Exhaust retries
+      const req1 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(1000);
+      const req2 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req2.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      vi.advanceTimersByTime(1000);
+      const req3 = httpMock.expectOne(`${API_BASE}/dicas`);
+      req3.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      // Fallback should succeed
+      const fallbackReq = httpMock.expectOne(`${API_BASE}/dicas/etapa/5`);
+      fallbackReq.flush(mockApiResponse);
+
+      expect(result.dicas.length).toBe(2);
+      expect(result.fonte).toBe('static');
+    });
+
+    it('should return fonte: claude on success', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      req.flush(mockApiResponse);
+
+      expect(result.fonte).toBe('claude');
+    });
+
+    it('should set state to success when dicas length > 0', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      req.flush(mockApiResponse);
+
+      expect(result.dicas.length).toBeGreaterThan(0);
+    });
+
+    it('should return empty dicas array when response has no dicas', () => {
+      let result: any;
+      service.obterDicasComContexto(mockContexto).subscribe((r) => (result = r));
+
+      const req = httpMock.expectOne(`${API_BASE}/dicas`);
+      req.flush({ dicas: [], temMaisDicas: false });
+
+      expect(result.dicas).toEqual([]);
     });
   });
 });

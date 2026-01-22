@@ -56,7 +56,7 @@ public class ClaudeOptions
     public const string Section = "Claude";
 
     public required string ApiKey { get; init; }
-    public string Model { get; init; } = "claude-sonnet-4-20250514";
+    public string Model { get; init; } = "claude-haiku-4-5-20251001";
     public int MaxTokens { get; init; } = 1024;
     public double Temperature { get; init; } = 0.7;
     public int TimeoutSeconds { get; init; } = 30;
@@ -69,7 +69,7 @@ public class ClaudeOptions
 {
   "Claude": {
     "ApiKey": "${ANTHROPIC_API_KEY}",
-    "Model": "claude-sonnet-4-20250514",
+    "Model": "claude-haiku-4-5-20251001",
     "MaxTokens": 1024,
     "Temperature": 0.7,
     "TimeoutSeconds": 30,
@@ -451,7 +451,7 @@ public class ClaudeLlmServiceTests
             type = "message",
             role = "assistant",
             content = new[] { new { type = "text", text = "{\"dicas\": []}" } },
-            model = "claude-sonnet-4-20250514",
+            model = "claude-haiku-4-5-20251001",
             stop_reason = "end_turn",
             usage = new { input_tokens = 100, output_tokens = 50 }
         });

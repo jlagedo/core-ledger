@@ -16,9 +16,16 @@ import type { Dica, DicaFeedbackEvent, FeedbackType } from '../../models/assiste
             @case ('informacao') { <i class="bi bi-info-circle"></i> INF }
           }
         </span>
-        @if (dica().relevancia >= 0.8) {
-          <i class="bi bi-star-fill dica-card__star" aria-label="Alta relevância"></i>
-        }
+        <div class="dica-card__badges">
+          @if (fonte() === 'claude') {
+            <span class="dica-card__ai-badge badge bg-primary-subtle text-primary" aria-label="Dica gerada por IA">
+              <i class="bi bi-stars"></i> AI
+            </span>
+          }
+          @if (dica().relevancia >= 0.8) {
+            <i class="bi bi-star-fill dica-card__star" aria-label="Alta relevância"></i>
+          }
+        </div>
       </header>
       <div class="dica-card__body">
         <h4 class="dica-card__title">{{ dica().titulo }}</h4>
@@ -76,6 +83,9 @@ import type { Dica, DicaFeedbackEvent, FeedbackType } from '../../models/assiste
 })
 export class DicaCard {
   dica = input.required<Dica>();
+
+  /** Source of the tip: 'claude' for AI-generated, 'static' for fallback tips */
+  fonte = input<'claude' | 'static' | undefined>(undefined);
 
   // Output: Emite evento quando usuário dá feedback
   feedbackSubmitted = output<DicaFeedbackEvent>();

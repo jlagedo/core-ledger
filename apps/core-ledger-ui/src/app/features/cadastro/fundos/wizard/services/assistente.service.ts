@@ -7,8 +7,8 @@
 
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, of, timer, throwError, catchError, map, retry, shareReplay, switchMap, tap } from 'rxjs';
-import { Dica, DicasResponse, TipoDica, FonteDica, FeedbackType } from '../models/assistente.model';
+import { Observable, of, timer, throwError, catchError, map, retry, shareReplay, switchMap, tap, delay } from 'rxjs';
+import { Dica, DicasResponse, TipoDica, FonteDica, FeedbackType, WizardContexto } from '../models/assistente.model';
 import { WizardStepId } from '../models/wizard.model';
 
 // =============================================================================
@@ -77,16 +77,23 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000];
 /** Maximum number of retries */
 const MAX_RETRIES = 3;
 
+/** Retry configuration for contextual tips: 2 retries with 1s delay */
+const CONTEXTUAL_RETRY_COUNT = 2;
+const CONTEXTUAL_RETRY_DELAY_MS = 1000;
+
 /** Step ID to API Etapa mapping */
 const STEP_TO_ETAPA: Record<string, number> = {
   identificacao: 1,
   classificacao: 2,
   caracteristicas: 3,
-  'parametros-cota': 4,
+  parametrosCota: 4,
   taxas: 5,
   prazos: 6,
   classes: 7,
-  revisao: 8,
+  parametrosFidc: 8,
+  vinculos: 9,
+  documentos: 10,
+  revisao: 11,
 };
 
 // =============================================================================
@@ -196,6 +203,58 @@ export class AssistenteService {
       this.retryWithBackoff(),
       map((response) => this.mapApiResponse(response)),
       catchError((error) => this.handleError(error))
+    );
+  }
+
+  /**
+   * Get contextual tips from WizardContexto with retry and fallback.
+   *
+   * This method is specifically designed for Slice 12 requirements:
+   * - Retry 2x with 1s delay on failure
+   * - Fallback to obterDicasPorEtapa() (static tips) after retry exhaustion
+   * - Returns fonte: 'claude' on success, fonte: 'static' on fallback
+   *
+   * @param contexto - The wizard context with form data
+   * @returns Observable with tips, never throws
+   */
+  obterDicasComContexto(contexto: WizardContexto): Observable<DicasResponse> {
+    const request: ApiDicasRequest = {
+      etapa: contexto.etapa,
+      tipoFundo: contexto.tipoFundo,
+      classificacaoCvm: contexto.classificacaoCvm,
+      publicoAlvo: contexto.publicoAlvo,
+      contextoFormulario: contexto.valoresFormulario,
+    };
+
+    return this.http.post<ApiDicasResponse>(`${API_BASE}/dicas`, request).pipe(
+      // Retry 2x with 1s delay
+      retry({
+        count: CONTEXTUAL_RETRY_COUNT,
+        delay: (error: HttpErrorResponse, retryCount: number) => {
+          // Don't retry on 4xx errors (client errors)
+          if (error.status >= 400 && error.status < 500) {
+            return throwError(() => error);
+          }
+          console.warn(
+            `[AssistenteService] Contextual retry ${retryCount}/${CONTEXTUAL_RETRY_COUNT} after ${CONTEXTUAL_RETRY_DELAY_MS}ms`
+          );
+          return timer(CONTEXTUAL_RETRY_DELAY_MS);
+        },
+      }),
+      map((response) => ({
+        ...this.mapApiResponse(response),
+        fonte: 'claude' as const,
+      })),
+      catchError(() => {
+        // Fallback to static tips
+        console.warn('[AssistenteService] Falling back to static tips');
+        return this.obterDicasPorEtapa(contexto.etapaId).pipe(
+          map((response) => ({
+            ...response,
+            fonte: 'static' as const,
+          }))
+        );
+      })
     );
   }
 

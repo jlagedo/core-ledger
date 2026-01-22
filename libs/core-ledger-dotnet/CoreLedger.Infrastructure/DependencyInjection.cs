@@ -2,6 +2,7 @@ using CoreLedger.Application.Assistente.Interfaces;
 using CoreLedger.Application.Interfaces;
 using CoreLedger.Application.Interfaces.QueryServices;
 using CoreLedger.Infrastructure.Configuration;
+using CoreLedger.Infrastructure.Http;
 using CoreLedger.Infrastructure.Options;
 using CoreLedger.Infrastructure.Persistence;
 using CoreLedger.Infrastructure.Services;
@@ -9,6 +10,7 @@ using CoreLedger.Infrastructure.Services.QueryServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace CoreLedger.Infrastructure;
 
@@ -94,10 +96,47 @@ public static class DependencyInjection
                 }
             }
         });
-        services.AddHttpClient<ILlmService, ClaudeLlmService>(client =>
+
+        // Register timing handler for HTTP diagnostics
+        services.AddTransient<HttpTimingHandler>();
+
+        // Configure optimized HttpClient for Claude API
+        services.AddHttpClient<ILlmService, ClaudeLlmService>((serviceProvider, client) =>
         {
+            var claudeOptions = serviceProvider.GetRequiredService<IOptions<ClaudeOptions>>().Value;
+
+            // Set base address and headers
+            client.BaseAddress = new Uri("https://api.anthropic.com/v1/messages");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
-        });
+            client.DefaultRequestHeaders.Add("x-api-key", claudeOptions.ApiKey);
+            client.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
+
+            // Set timeout (LLM calls can take time)
+            client.Timeout = TimeSpan.FromSeconds(claudeOptions.TimeoutSeconds);
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            // DNS refresh to pick up IP changes (important for long-running services)
+            // Prevents stale DNS cache in Kubernetes/cloud environments
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+
+            // Close idle connections after 2 minutes to free resources
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+
+            // Maximum concurrent connections to api.anthropic.com
+            MaxConnectionsPerServer = 10,
+
+            // Enable automatic decompression for gzip/brotli/deflate responses
+            // Anthropic API supports compression, saving bandwidth
+            AutomaticDecompression = System.Net.DecompressionMethods.All,
+
+            // Enable HTTP/2 multiplexing for better performance
+            EnableMultipleHttp2Connections = true,
+
+            // Security: prevent automatic redirects
+            AllowAutoRedirect = false
+        })
+        .AddHttpMessageHandler<HttpTimingHandler>();
 
         return services;
     }

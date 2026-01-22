@@ -33,7 +33,7 @@ public class ClaudeLlmServiceIntegrationTests
         var options = Options.Create(new ClaudeOptions
         {
             ApiKey = apiKey,
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 512,
             Temperature = 0.7,
             TimeoutSeconds = timeoutSeconds ?? 30,
@@ -170,7 +170,7 @@ public class ClaudeLlmServiceIntegrationTests
                         "type": "message",
                         "role": "assistant",
                         "content": [{ "type": "text", "text": "ok" }],
-                        "model": "claude-sonnet-4-20250514",
+                        "model": "claude-haiku-4-5-20251001",
                         "usage": { "input_tokens": 10, "output_tokens": 5 }
                     }
                     """, System.Text.Encoding.UTF8, "application/json")
@@ -181,7 +181,7 @@ public class ClaudeLlmServiceIntegrationTests
         var options = Options.Create(new ClaudeOptions
         {
             ApiKey = "test-key",
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 1024,
             TimeoutSeconds = 30,
             MaxRetries = 3
@@ -212,7 +212,7 @@ public class ClaudeLlmServiceIntegrationTests
         var options = Options.Create(new ClaudeOptions
         {
             ApiKey = "test-key",
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 1024,
             TimeoutSeconds = 30,
             MaxRetries = 2
@@ -247,7 +247,7 @@ public class ClaudeLlmServiceIntegrationTests
                         "type": "message",
                         "role": "assistant",
                         "content": [{ "type": "text", "text": "ok" }],
-                        "model": "claude-sonnet-4-20250514",
+                        "model": "claude-haiku-4-5-20251001",
                         "usage": { "input_tokens": 10, "output_tokens": 5 }
                     }
                     """, System.Text.Encoding.UTF8, "application/json")
@@ -261,7 +261,7 @@ public class ClaudeLlmServiceIntegrationTests
         var options = Options.Create(new ClaudeOptions
         {
             ApiKey = "test-key",
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 1024,
             TimeoutSeconds = 30,
             MaxRetries = 2

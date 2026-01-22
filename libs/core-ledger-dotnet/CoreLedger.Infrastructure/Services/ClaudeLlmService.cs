@@ -12,7 +12,7 @@ namespace CoreLedger.Infrastructure.Services;
 
 public partial class ClaudeLlmService : ILlmService
 {
-    private const string ApiUrl = "https://api.anthropic.com/v1/messages";
+    // API configuration is set in DependencyInjection via HttpClient factory
     private const string ApiVersion = "2023-06-01";
 
     private readonly HttpClient _httpClient;
@@ -34,16 +34,6 @@ public partial class ClaudeLlmService : ILlmService
         _httpClient = httpClient;
         _options = options.Value;
         _logger = logger;
-
-        ConfigureHttpClient();
-    }
-
-    private void ConfigureHttpClient()
-    {
-        _httpClient.BaseAddress = new Uri(ApiUrl);
-        _httpClient.DefaultRequestHeaders.Add("x-api-key", _options.ApiKey);
-        _httpClient.DefaultRequestHeaders.Add("anthropic-version", ApiVersion);
-        _httpClient.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
     }
 
     public async Task<LlmResponse> GenerateAsync(
@@ -54,6 +44,16 @@ public partial class ClaudeLlmService : ILlmService
     {
         var request = BuildRequest(systemPrompt, userPrompt, options);
 
+        var cachingEnabled = _options.EnablePromptCaching && !string.IsNullOrEmpty(systemPrompt);
+        var estimatedSystemTokens = EstimateTokenCount(systemPrompt);
+
+        _logger.LogInformation(
+            "Sending request to Claude API:\nModel: {Model}\nCaching: {CachingStatus}\nSystem Prompt: {SystemPrompt}\nUser Prompt: {UserPrompt}",
+            request.Model,
+            cachingEnabled ? $"Enabled (~{estimatedSystemTokens} tokens)" : "Disabled",
+            systemPrompt,
+            userPrompt);
+
         var response = await ExecuteWithRetryAsync(request, ct);
 
         var content = response.Content
@@ -61,10 +61,7 @@ public partial class ClaudeLlmService : ILlmService
             .Select(c => c.Text)
             .FirstOrDefault() ?? string.Empty;
 
-        _logger.LogInformation(
-            "Claude API response - Input tokens: {InputTokens}, Output tokens: {OutputTokens}",
-            response.Usage.InputTokens,
-            response.Usage.OutputTokens);
+        LogCacheUsage(response.Usage, estimatedSystemTokens);
 
         return new LlmResponse(content, response.Usage.InputTokens, response.Usage.OutputTokens);
     }
@@ -102,7 +99,15 @@ public partial class ClaudeLlmService : ILlmService
         {
             Model = options?.Model ?? _options.Model,
             MaxTokens = options?.MaxTokens ?? _options.MaxTokens,
-            System = systemPrompt,
+            System = string.IsNullOrEmpty(systemPrompt)
+                ? null
+                : [
+                    new ClaudeSystemBlock
+                    {
+                        Text = systemPrompt,
+                        CacheControl = _options.EnablePromptCaching ? new ClaudeCacheControl() : null
+                    }
+                ],
             Messages =
             [
                 new ClaudeMessage
@@ -125,7 +130,8 @@ public partial class ClaudeLlmService : ILlmService
 
             try
             {
-                var httpResponse = await _httpClient.PostAsJsonAsync(ApiUrl, request, JsonOptions, ct);
+                // Use BaseAddress configured in DependencyInjection
+                var httpResponse = await _httpClient.PostAsJsonAsync("", request, JsonOptions, ct);
 
                 if (httpResponse.StatusCode == HttpStatusCode.TooManyRequests)
                 {
@@ -158,6 +164,53 @@ public partial class ClaudeLlmService : ILlmService
                 throw; // Already handled above, re-throw if we get here after max retries
             }
         }
+    }
+
+    private void LogCacheUsage(ClaudeUsage usage, int estimatedSystemTokens)
+    {
+        var cacheCreated = usage.CacheCreationInputTokens ?? 0;
+        var cacheRead = usage.CacheReadInputTokens ?? 0;
+        var minTokensForCaching = _options.Model.Contains("haiku", StringComparison.OrdinalIgnoreCase) ? 1024 : 2048;
+
+        if (cacheCreated > 0)
+        {
+            _logger.LogInformation(
+                "Claude API response - Input: {InputTokens}, Output: {OutputTokens} | ✨ Cache CREATED: {CacheCreationTokens} tokens",
+                usage.InputTokens,
+                usage.OutputTokens,
+                cacheCreated);
+        }
+        else if (cacheRead > 0)
+        {
+            _logger.LogInformation(
+                "Claude API response - Input: {InputTokens}, Output: {OutputTokens} | ⚡ Cache HIT: {CacheReadTokens} tokens saved",
+                usage.InputTokens,
+                usage.OutputTokens,
+                cacheRead);
+        }
+        else
+        {
+            var reason = !_options.EnablePromptCaching
+                ? "disabled in config"
+                : estimatedSystemTokens < minTokensForCaching
+                    ? $"system prompt too short (~{estimatedSystemTokens} tokens, need {minTokensForCaching}+)"
+                    : "not eligible";
+
+            _logger.LogInformation(
+                "Claude API response - Input: {InputTokens}, Output: {OutputTokens} | No caching ({Reason})",
+                usage.InputTokens,
+                usage.OutputTokens,
+                reason);
+        }
+    }
+
+    private static int EstimateTokenCount(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        // Rough estimate: ~4 characters per token for English text
+        return text.Length / 4;
     }
 
     internal static string ExtractJson(string content)
@@ -261,10 +314,28 @@ public partial class ClaudeLlmService : ILlmService
         public required int MaxTokens { get; init; }
 
         [JsonPropertyName("system")]
-        public string? System { get; init; }
+        public List<ClaudeSystemBlock>? System { get; init; }
 
         [JsonPropertyName("messages")]
         public required List<ClaudeMessage> Messages { get; init; }
+    }
+
+    private sealed class ClaudeSystemBlock
+    {
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "text";
+
+        [JsonPropertyName("text")]
+        public required string Text { get; init; }
+
+        [JsonPropertyName("cache_control")]
+        public ClaudeCacheControl? CacheControl { get; init; }
+    }
+
+    private sealed class ClaudeCacheControl
+    {
+        [JsonPropertyName("type")]
+        public string Type { get; init; } = "ephemeral";
     }
 
     private sealed class ClaudeMessage
@@ -316,6 +387,12 @@ public partial class ClaudeLlmService : ILlmService
 
         [JsonPropertyName("output_tokens")]
         public int OutputTokens { get; init; }
+
+        [JsonPropertyName("cache_creation_input_tokens")]
+        public int? CacheCreationInputTokens { get; init; }
+
+        [JsonPropertyName("cache_read_input_tokens")]
+        public int? CacheReadInputTokens { get; init; }
     }
 
     #endregion

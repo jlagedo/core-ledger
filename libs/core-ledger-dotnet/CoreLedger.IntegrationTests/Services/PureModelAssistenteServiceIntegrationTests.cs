@@ -36,7 +36,7 @@ public class PureModelAssistenteServiceIntegrationTests
         var options = Options.Create(new ClaudeOptions
         {
             ApiKey = apiKey,
-            Model = "claude-sonnet-4-20250514",
+            Model = "claude-haiku-4-5-20251001",
             MaxTokens = 1024,
             Temperature = 0.7,
             TimeoutSeconds = 30,

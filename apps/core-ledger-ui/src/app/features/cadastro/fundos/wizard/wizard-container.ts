@@ -28,7 +28,8 @@ import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
 import { AssistenteLightbulbTrigger } from './components/assistente-lightbulb-trigger/assistente-lightbulb-trigger';
 import { AssistenteDicasOffcanvas } from './components/assistente-dicas-offcanvas/assistente-dicas-offcanvas';
 import { AssistenteService } from './services/assistente.service';
-import { AssistentePanelState, AssistentePanelError, Dica, DicaFeedbackEvent } from './models/assistente.model';
+import { WizardContextService } from './services/wizard-context.service';
+import { AssistentePanelState, AssistentePanelError, Dica, DicaFeedbackEvent, WizardContexto } from './models/assistente.model';
 
 @Component({
   selector: 'app-wizard-container',
@@ -63,6 +64,7 @@ export class WizardContainer implements DirtyComponent, OnInit {
   private readonly toastService = inject(ToastService);
   private readonly persistenceService = inject(WizardPersistenceService);
   private readonly assistenteService = inject(AssistenteService);
+  private readonly wizardContextService = inject(WizardContextService);
   private readonly offcanvasService = inject(NgbOffcanvas);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -77,8 +79,9 @@ export class WizardContainer implements DirtyComponent, OnInit {
   readonly recoveryDraft = signal<WizardDraft | null>(null);
 
   // Assistente de Dicas state
-  readonly assistenteState = signal<AssistentePanelState>('loading');
+  readonly assistenteState = signal<AssistentePanelState>('idle');
   readonly dicas = signal<Dica[]>([]);
+  readonly dicasFonte = signal<'claude' | 'static' | undefined>(undefined);
   readonly assistenteError = signal<AssistentePanelError | null>(null);
 
   // Computed signals for lightbulb
@@ -186,19 +189,14 @@ export class WizardContainer implements DirtyComponent, OnInit {
   }
 
   /**
-   * Constructor: Sets up the effect to load tips when the wizard step changes.
+   * Constructor: Sets up the subscription to contexto$ for contextual tips.
    */
   constructor() {
-    effect(() => {
-      const stepConfig = this.currentStepConfig();
-      if (stepConfig) {
-        this.loadDicasForStep(stepConfig.key);
-      }
-    });
+    // Note: contexto$ subscription is set up in ngOnInit after store is available
   }
 
   /**
-   * Load tips for the given wizard step.
+   * Load tips for the given wizard step (static tips only).
    */
   private loadDicasForStep(stepKey: string): void {
     this.assistenteState.set('loading');
@@ -209,10 +207,38 @@ export class WizardContainer implements DirtyComponent, OnInit {
       .subscribe({
         next: (response) => {
           this.dicas.set(response.dicas);
+          this.dicasFonte.set(response.fonte);
           this.assistenteState.set(response.dicas.length > 0 ? 'success' : 'empty');
         },
         error: (err) => {
           console.error('Error loading assistente tips:', err);
+          this.assistenteError.set({
+            message: 'Não foi possível carregar as dicas.',
+            canRetry: true,
+          });
+          this.assistenteState.set('error');
+        },
+      });
+  }
+
+  /**
+   * Load contextual tips using WizardContexto.
+   * Uses obterDicasComContexto with retry and fallback logic.
+   */
+  private loadContextualDicas(contexto: WizardContexto): void {
+    this.assistenteState.set('loading');
+    this.assistenteError.set(null);
+
+    this.assistenteService.obterDicasComContexto(contexto)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.dicas.set(response.dicas);
+          this.dicasFonte.set(response.fonte);
+          this.assistenteState.set(response.dicas.length > 0 ? 'success' : 'empty');
+        },
+        error: (err) => {
+          console.error('Error loading contextual tips:', err);
           this.assistenteError.set({
             message: 'Não foi possível carregar as dicas.',
             canRetry: true,
@@ -248,6 +274,7 @@ export class WizardContainer implements DirtyComponent, OnInit {
     instance.titulo = 'Dicas para ' + this.currentStepConfig()?.label;
     instance.state = this.assistenteState();
     instance.dicas = this.dicas();
+    instance.fonte = this.dicasFonte();
     instance.error = this.assistenteError();
 
     instance.retryRequested
@@ -286,11 +313,19 @@ export class WizardContainer implements DirtyComponent, OnInit {
 
   /**
    * Initialize the wizard:
-   * 1. Cleanup stale drafts (older than 7 days)
-   * 2. Check for existing draft (from route param or most recent)
-   * 3. Show recovery banner if draft found, otherwise start fresh
+   * 1. Subscribe to contexto$ for contextual tips (Slice 12)
+   * 2. Cleanup stale drafts (older than 7 days)
+   * 3. Check for existing draft (from route param or most recent)
+   * 4. Show recovery banner if draft found, otherwise start fresh
    */
   async ngOnInit(): Promise<void> {
+    // Subscribe to contexto$ for contextual tips
+    this.wizardContextService.connectToStore(this.store)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((contexto) => {
+        this.loadContextualDicas(contexto);
+      });
+
     // Cleanup stale drafts first (older than 7 days)
     await this.persistenceService.cleanupStaleDrafts(7);
 

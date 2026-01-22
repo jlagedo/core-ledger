@@ -1,0 +1,34 @@
+{
+  "Claude": {
+    // Required: Anthropic API key (can also use ANTHROPIC_API_KEY env variable)
+    "ApiKey": "sk-ant-xxxxx",
+
+    // Model selection (default: claude-haiku-4-5-20251001)
+    // - claude-haiku-4-5-20251001: Fast, cost-effective (best for most use cases)
+    // - claude-sonnet-4-5-20250514: Balanced performance and intelligence
+    // - claude-opus-4-5: Maximum intelligence (most expensive)
+    "Model": "claude-haiku-4-5-20251001",
+
+    // Maximum tokens to generate (default: 1024)
+    // Adjust based on expected response length
+    "MaxTokens": 1024,
+
+    // Temperature 0.0-1.0 (default: 0.7)
+    // Lower = more focused/deterministic, Higher = more creative/random
+    "Temperature": 0.7,
+
+    // HTTP timeout in seconds (default: 120)
+    // LLM calls can take time, especially with large contexts
+    // Recommended: 60-180 seconds depending on model and MaxTokens
+    "TimeoutSeconds": 120,
+
+    // Max retries for rate limiting HTTP 429 (default: 3)
+    // Uses exponential backoff: 2^attempt seconds
+    "MaxRetries": 3,
+
+    // Enable prompt caching (default: true)
+    // Reduces cost and latency by caching system prompts
+    // Requirements: System prompt >= 1024 tokens (Haiku) or >= 2048 tokens (Sonnet/Opus)
+    "EnablePromptCaching": true
+  }
+}

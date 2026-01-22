@@ -46,7 +46,7 @@
     @case ('success') {
       <div class="assistente-offcanvas__tips">
         @for (dica of dicas; track dica.id) {
-          <app-dica-card [dica]="dica" (feedbackSubmitted)="onDicaFeedback($event)" />
+          <app-dica-card [dica]="dica" [fonte]="fonte" (feedbackSubmitted)="onDicaFeedback($event)" />
         }
       </div>
     }

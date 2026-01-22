@@ -39,7 +39,7 @@ public class DicasPromptTemplateTests
     }
 
     [Fact]
-    public void GetSystemPrompt_DefineQuatroTiposDeDica()
+    public void GetSystemPrompt_DefineTresTiposDeDica()
     {
         // Act
         var result = DicasPromptTemplate.GetSystemPrompt();
@@ -48,7 +48,6 @@ public class DicasPromptTemplateTests
         Assert.Contains("referencia", result);
         Assert.Contains("sugestao", result);
         Assert.Contains("alerta", result);
-        Assert.Contains("informacao", result);
     }
 
     [Fact]
@@ -104,11 +103,14 @@ public class DicasPromptTemplateTests
         AssertEtapaLabel(1, "Identificação");
         AssertEtapaLabel(2, "Classificação");
         AssertEtapaLabel(3, "Características");
-        AssertEtapaLabel(4, "Parâmetros da Cota");
+        AssertEtapaLabel(4, "Parâmetros de Cota");
         AssertEtapaLabel(5, "Taxas");
         AssertEtapaLabel(6, "Prazos");
         AssertEtapaLabel(7, "Classes");
-        AssertEtapaLabel(8, "Revisão");
+        AssertEtapaLabel(8, "Parâmetros FIDC");
+        AssertEtapaLabel(9, "Vínculos");
+        AssertEtapaLabel(10, "Documentos");
+        AssertEtapaLabel(11, "Revisão");
     }
 
     private static void AssertEtapaLabel(int etapa, string expectedLabel)
@@ -301,7 +303,9 @@ public class DicasPromptTemplateTests
         // Act & Assert
         Assert.Equal("Identificação", DicasPromptTemplate.GetEtapaLabel(1));
         Assert.Equal("Taxas", DicasPromptTemplate.GetEtapaLabel(5));
-        Assert.Equal("Revisão", DicasPromptTemplate.GetEtapaLabel(8));
+        Assert.Equal("Parâmetros FIDC", DicasPromptTemplate.GetEtapaLabel(8));
+        Assert.Equal("Vínculos", DicasPromptTemplate.GetEtapaLabel(9));
+        Assert.Equal("Revisão", DicasPromptTemplate.GetEtapaLabel(11));
     }
 
     [Fact]
