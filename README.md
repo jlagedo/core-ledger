@@ -1,3 +1,5 @@
+<img width="1280" height="640" alt="image" src="https://github.com/user-attachments/assets/28a3a0e5-cfad-4663-9542-9c11bcfabb66" />
+
 # Core Ledger
 
 A comprehensive **fund accounting ABOR (Accounting Book of Records)** system for the Brazilian investment fund market. Implements Brazilian regulatory requirements (CVM 175, ANBIMA, etc.).
